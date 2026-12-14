@@ -5,5 +5,6 @@
   "default_speed": 1.2,
   "simulation_duration": 180,
   "path_tie_rule": "fixed",
-  "random_seed": 42
+  "random_seed": 42,
+  "merge_mode": "proximity"
 }

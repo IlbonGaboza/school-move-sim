@@ -65,7 +65,14 @@ config = {
     "simulation_duration": 180,
     "path_tie_rule": "fixed",
     "random_seed": 42,
+    "merge_mode": "proximity",
 }
+# 층 정보 (가정값): 3D 화면에서 층 높이로 쓴다
+with open(f"{out}/floors.csv", "w", newline="", encoding="utf-8") as fh:
+    w = csv.writer(fh)
+    w.writerow(["floor_id", "name_ko", "name_ja", "height_m", "height_is_assumed"])
+    w.writerows([[f, f"{f}층", f"{f}階", (f - 1) * 4, 1] for f in FLOORS])
+
 with open(f"{out}/config.json", "w", encoding="utf-8") as fh:
     json.dump(config, fh, indent=2, ensure_ascii=False)
 print(len(nodes), "nodes", len(edges), "edges", len(groups), "groups")

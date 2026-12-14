@@ -13,7 +13,8 @@
 |---|---|
 | `web/` | 브라우저 시뮬레이터. `index.html` 하나로 동작 (한국어/日本語, 쉬운 보기/연구자 보기) |
 | `python/school_move_sim/` | Python 시뮬레이터 (NetworkX). 실행법은 그 폴더의 README |
-| `tools/` | 예시 데이터 생성, 웹 페이지 빌드, 웹 엔진을 Node로 실행하는 스크립트 |
+| `python/tests/` | 자동 테스트: 기준 결과 비교, 웹·Python 일치, 입력 검증, 합류 판정 |
+| `tools/` | 예시 데이터 생성, 웹 페이지 빌드, 웹 엔진 Node 실행, 기준 결과 갱신 |
 
 ## 빠른 시작 / クイックスタート
 
@@ -29,18 +30,18 @@ python run.py --animate
 python tools/build_web.py
 ```
 
-## 두 버전의 일치 / 2つの版の一致
+## 테스트 / テスト
 
-웹 엔진(`web/sim-engine.js`)과 Python 엔진(`python/school_move_sim/sim.py`)은 같은 규칙으로 계산하며, 같은 입력이면 같은 CSV를 냅니다.
+웹 엔진(`web/sim-engine.js`)과 Python 엔진(`python/school_move_sim/core/`)은 같은 규칙으로 계산하며, 같은 입력이면 같은 CSV를 냅니다. 이 일치는 자동 테스트로 확인합니다.
 
 ```bash
-node tools/run_web_engine.js python/school_move_sim/data out_js
-cd python/school_move_sim && python run.py --out ../../out_py --no-plot && cd ../..
-diff -r out_js out_py   # config_used.json 외에는 차이가 없어야 함
+pip install -r python/requirements-dev.txt
+python -m pytest python/tests -q
 ```
 
 ## 다음 단계 / 次のステップ
 
-1. 자동 진행형 화면 + 3D "개미굴" 보기
-2. 실제 평면도·시간표 반영
-3. 일본 연구팀 검토
+1. ~~Python 엔진 정리: 모듈 분리, 입력 검증, 합류 판정 두 방식, 자동 테스트~~ (model 0.2.0)
+2. 자동 진행형 화면 + 이벤트 타임라인
+3. 3D "개미굴" 보기
+4. 실제 평면도·시간표 반영, 일본 연구팀 검토
