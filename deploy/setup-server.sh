@@ -7,6 +7,7 @@ set -euo pipefail
 REPO_URL="https://github.com/IlbonGaboza/school-move-sim.git"
 APP_DIR="$HOME/school-move-sim"
 PORT="${PORT:-80}"
+PUBLIC_URL="${PUBLIC_URL:-http://service.gsmsv.site:22144}"  # 학교 포트포워딩: 80 → 22144
 
 say() { printf '\n\033[1;34m==> %s\033[0m\n' "$*"; }
 
@@ -38,7 +39,7 @@ sudo docker run -d --name sms-web --restart unless-stopped -p "$PORT:80" \
 sleep 2
 if curl -fsS "http://localhost:$PORT" >/dev/null; then
   IP=$(hostname -I | awk '{print $1}')
-  say "완료! 학교 네트워크에서 http://$IP$( [ "$PORT" = 80 ] || echo ":$PORT" ) 를 열어 보세요."
+  say "완료! 브라우저에서 $PUBLIC_URL 를 열어 보세요. (서버 안에서는 http://$IP)"
 else
   echo "웹 서버가 응답하지 않습니다. 아래 로그를 Claude 에게 보내 주세요:"
   sudo docker logs sms-web | tail -20
