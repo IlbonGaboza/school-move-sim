@@ -5,6 +5,7 @@ import type { Lang } from './i18n';
 import type { Encounter, InputData, Issue, MergeMode, Sample, Scenario, SimResult } from './types';
 
 export type Mode = 'easy' | 'research';
+export type View = '2d' | '3d';
 export interface EasyChoice { speed: 'slow' | 'normal' | 'fast'; dep: 'plan' | 'same' | 'spread' | 'split'; stairs: string; meet: MergeMode }
 export const EASY0: EasyChoice = { speed: 'normal', dep: 'plan', stairs: 'all', meet: 'proximity' };
 
@@ -23,7 +24,7 @@ function easyRequest(c: EasyChoice, stairs: { key: string }[]) {
 }
 
 interface State {
-  lang: Lang; mode: Mode;
+  lang: Lang; mode: Mode; view: View; setView(v: View): void;
   sample: Sample | null; data: InputData | null; config: Record<string, any>;
   easy: EasyChoice; base: SimResult | null; result: SimResult | null;
   loading: boolean; error: string | null; issues: Issue[];
@@ -43,6 +44,8 @@ export const encountersOf = (r: SimResult | null): Encounter[] => (r ? r.encount
 export const useStore = create<State>((set, get) => ({
   lang: (load('sms-lang') as Lang) === 'ja' ? 'ja' : 'ko',
   mode: load('sms-mode') === 'research' ? 'research' : 'easy',
+  view: (load('sms-view') as View) || 'auto' as unknown as View,
+  setView(v) { save('sms-view', v); set({ view: v }); },
   sample: null, data: null, config: {}, easy: EASY0, base: null, result: null,
   loading: false, error: null, issues: [],
   time: 0, playing: false, speed: 4, autoPause: true, holdUntil: 0, focus: null, finished: false,

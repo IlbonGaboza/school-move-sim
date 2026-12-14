@@ -11,7 +11,7 @@
 
 | 폴더 | 내용 |
 |---|---|
-| `frontend/` | React 화면 (자동 진행형 2D 지도, 한국어/日本語, 쉬운 보기/연구자 보기) |
+| `frontend/` | React 화면 (자동 진행형 2D 지도 + 3D 개미굴(Three.js), 한국어/日本語, 쉬운 보기/연구자 보기) |
 | `server/` | FastAPI 서버. 계산은 Python 엔진을 그대로 부름 |
 | `python/school_move_sim/` | Python 시뮬레이션 엔진 (CLI 로도 실행 가능). 실행법은 그 폴더의 README |
 | `python/tests/`, `server/tests/` | 자동 테스트 |
@@ -64,5 +64,5 @@ python -m pytest python/tests server/tests -q
 
 1. ~~Python 엔진 정리: 모듈 분리, 입력 검증, 합류 판정 두 방식, 자동 테스트~~ (model 0.2.0)
 2. ~~FastAPI 서버 + React 자동 진행형 2D 화면, 반 안에서 나눠 나가기~~ (app 0.4.0)
-3. 3D "개미굴" 보기
+3. ~~3D "개미굴" 보기 (Three.js, 같은 재생 시계)~~ (app 0.5.0)
 4. 실제 평면도·시간표 반영, 일본 연구팀 검토
