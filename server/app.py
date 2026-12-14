@@ -19,7 +19,7 @@ from pydantic import BaseModel, Field
 ENGINE_DIR = Path(os.environ.get("ENGINE_DIR", Path(__file__).resolve().parent.parent / "python/school_move_sim"))
 sys.path.insert(0, str(ENGINE_DIR))
 
-from core.analytics import encounters  # noqa: E402
+from core.analytics import encounters, peak_load  # noqa: E402
 from core.engine import DEFAULT_CONFIG, MODEL_VERSION, simulate  # noqa: E402
 from core.merge import MERGE_MODES, interval_events  # noqa: E402
 from core.scenarios import apply_scenario, stair_sides  # noqa: E402
@@ -140,6 +140,8 @@ def run_simulation(req: RunRequest):
         "events": events,
         "encounters": {m: encounters(events[m], tol) for m in MERGE_MODES},
         "cell_summary": res.cell_summary,
+        # 칸마다 한 시각에 있던 최대 인원 [인원, 시각] — 사람이 몰릴 가능성 (실제 혼잡 아님)
+        "cell_peaks": {cid: list(v) for cid, v in peak_load(res.visits, size_of, t_max).items()},
     }
 
 
