@@ -162,3 +162,13 @@ tr.click { cursor: pointer; } tr.click:hover { background: var(--panel); }
 .scene-host canvas:active { cursor: grabbing; }
 .hint3d { position: absolute; left: 12px; bottom: 8px; margin: 0; font-size: 12px; color: var(--mute); pointer-events: none; max-width: 70%; }
 @media (max-width: 600px) { .hint3d { position: static; padding: 6px 10px; max-width: none; } }
+
+/* 연구자 보기: 머리글에서는 연구자 보기일 때만 작은 표시, 들어가는 곳은 맨 아래 */
+.research-badge { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; color: var(--mute);
+  border: 1px solid var(--line); border-radius: 999px; padding: 4px 4px 4px 12px; }
+.research-badge button { border: 0; background: var(--panel); border-radius: 999px; padding: 6px 12px; font-size: 13px; font-weight: 700; }
+.hdr-ctl { align-items: center; }
+.foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; padding-block: 40px 28px; margin-top: 40px;
+  border-top: 1px solid var(--line); font-size: 12px; color: var(--mute); }
+.foot-link { border: 0; background: none; padding: 4px 0; font-size: 12px; color: var(--mute); text-decoration: underline; text-underline-offset: 3px; }
+.foot-link:hover { color: var(--ink); }

@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { useStore } from './store';
 import { useT } from './hooks';
-import { Header } from './components/Header';
+import { Footer, Header } from './components/Header';
 import { MapView } from './components/MapView';
 import { Timeline } from './components/Timeline';
 import { SidePanel } from './components/SidePanel';
@@ -50,6 +50,7 @@ export default function App() {
           </>
         )}
       </main>
+      <Footer />
     </>
   );
 }
