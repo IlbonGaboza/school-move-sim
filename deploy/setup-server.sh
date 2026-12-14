@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 학교 서버(Ubuntu) 준비 + 웹 시뮬레이터 실행. 여러 번 실행해도 안전함 (다시 실행하면 최신 코드로 갱신).
+# 학교 서버(Ubuntu) 준비 + 시뮬레이터(API + 화면) 실행. 여러 번 실행해도 안전함 (다시 실행하면 최신 코드로 갱신).
 # 사용법 (서버에 SSH 로 접속한 뒤):
 #   curl -fsSL https://raw.githubusercontent.com/IlbonGaboza/school-move-sim/main/deploy/setup-server.sh | bash
 set -euo pipefail
@@ -31,17 +31,20 @@ else
   git clone "$REPO_URL" "$APP_DIR"
 fi
 
-say "4/4 웹 시뮬레이터 실행 (포트 $PORT)"
-sudo docker rm -f sms-web >/dev/null 2>&1 || true
-sudo docker run -d --name sms-web --restart unless-stopped -p "$PORT:80" \
-  -v "$APP_DIR/web:/usr/share/nginx/html:ro" nginx:1.27-alpine >/dev/null
+say "4/4 시뮬레이터 실행: API(FastAPI) + 화면(React) — 처음에는 빌드에 몇 분 걸립니다"
+sudo docker rm -f sms-web >/dev/null 2>&1 || true   # 예전 단일 페이지 컨테이너 정리
+cd "$APP_DIR"
+sudo PORT="$PORT" docker compose up -d --build
+sudo docker image prune -f >/dev/null 2>&1 || true
 
-sleep 2
-if curl -fsS "http://localhost:$PORT" >/dev/null; then
-  IP=$(hostname -I | awk '{print $1}')
-  say "완료! 브라우저에서 $PUBLIC_URL 를 열어 보세요. (서버 안에서는 http://$IP)"
-else
-  echo "웹 서버가 응답하지 않습니다. 아래 로그를 Claude 에게 보내 주세요:"
-  sudo docker logs sms-web | tail -20
-  exit 1
-fi
+for i in $(seq 1 30); do
+  if curl -fsS "http://localhost:$PORT/api/health" >/dev/null 2>&1; then
+    IP=$(hostname -I | awk '{print $1}')
+    say "완료! 브라우저에서 $PUBLIC_URL 를 열어 보세요. (예전 화면: $PUBLIC_URL/classic/ · 서버 안: http://$IP)"
+    exit 0
+  fi
+  sleep 2
+done
+echo "서버가 응답하지 않습니다. 아래 로그를 Claude 에게 보내 주세요:"
+sudo docker compose logs --tail 40
+exit 1

@@ -38,6 +38,7 @@ python run.py --data my_school --out output_real --scenario "東階段閉鎖" --
 - `nodes.csv`: node_id, floor, node_type(classroom / corridor / stairs / special), label, x, y — 선택 / 任意: label_ja
 - `edges.csv`: from_node, to_node, length(m), accessible(1/0) — 선택 / 任意: length_is_assumed
 - `groups.csv`: group_id, origin_node, destination_node, departure_time(초 또는 분:초 / 秒または分:秒), group_size, speed(빈칸=기본 속도 / 空欄=標準速度)
+  - departure_time 대신 `arrive_by`(이 시각에 도착하도록)를 쓰면 출발 시각을 경로 길이와 속도로 거꾸로 계산합니다. / departure_time の代わりに `arrive_by` を使うと出発時刻を逆算します。
 - `floors.csv` (선택 / 任意): floor_id, name_ko, name_ja, height_m, height_is_assumed — 3D 화면의 층 높이 / 3D表示の階の高さ
 - `config.json`: 위 표의 설정 / 上の表の設定
 
@@ -66,6 +67,15 @@ python run.py --data my_school --out output_real --scenario "東階段閉鎖" --
 
 예시 데이터에서 `overlap` 은 6건, `proximity`(2초)는 12건입니다. 어느 쪽을 연구에 쓸지는 연구팀과 정해야 합니다.
 例示データでは `overlap` 6件、`proximity`（2秒）12件です。どちらを研究に使うかは研究チームと決める必要があります。
+
+## 조건 바꾸기 / シナリオ (`core/scenarios.py`)
+
+서버·화면에서 쓰는 조건 변환입니다. 원본 데이터는 바꾸지 않습니다. / 元データは変更しません。
+
+- `speed_factor`: 걷는 속도 배율 / 歩く速さの倍率
+- `departure`: `plan` 예정대로 · `same` 모두 동시에 · `spread` 반마다 20초 간격 · `split` 반 안에서 나눠 나감
+- `split` + `break_seconds`: 한 반을 일찍(종 직후)·중간(쉬는 시간 절반)·늦게(다음 종 15초 전 도착) 무리로 나눔. 기본 40%·40%·20%, 쉬는 시간 600초. 작은 그룹 ID 는 `G01-1`, `G01-2`, `G01-3`
+- `closed_stairs`: 막을 계단 이름 (예 `동쪽 계단`)
 
 ## 검증 / 入力チェック
 

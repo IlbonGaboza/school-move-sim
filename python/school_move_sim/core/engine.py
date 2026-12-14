@@ -78,8 +78,12 @@ def _build_groups(groups_in, nodes, G, edges, cfg, warnings):
             size = int(float(g.get("group_size") or 0))
         except ValueError:
             size = 0
-        groups.append(Group(g["group_id"], o, d, parse_time(g["departure_time"]), size, speed, path, legs, total,
-                            len(paths)))
+        # 출발 시각: departure_time 이 있으면 그대로, 없고 arrive_by 가 있으면 "그 시각에 도착하도록" 거꾸로 계산
+        if str(g.get("departure_time", "")).strip() != "":
+            dep = parse_time(g["departure_time"])
+        else:
+            dep = max(0.0, parse_time(g["arrive_by"]) - total / speed)
+        groups.append(Group(g["group_id"], o, d, dep, size, speed, path, legs, total, len(paths)))
     return groups
 
 

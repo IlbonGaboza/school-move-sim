@@ -1,0 +1,129 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { encountersOf, useStore } from '../store';
+import { useLayout, useT } from '../hooks';
+import { cellXY, groupColors, nodeLabel, placeName, positionsAt } from '../lib/geometry';
+
+type VB = [number, number, number, number];
+
+/** 가까이 붙은 그룹은 이름을 한 줄로 합쳐서 겹치지 않게 한다. */
+function labels(items: { id: string; p?: [number, number]; rad: number }[]) {
+  const pts = items.filter(x => x.p) as { id: string; p: [number, number]; rad: number }[];
+  const used = new Set<string>(), out: JSX.Element[] = [];
+  for (const q of pts) {
+    if (used.has(q.id)) continue;
+    const near = pts.filter(o => !used.has(o.id) && Math.hypot(o.p[0] - q.p[0], o.p[1] - q.p[1]) < 3.5);
+    near.forEach(o => used.add(o.id));
+    const y = Math.min(...near.map(o => o.p[1] - o.rad)) - 0.6;
+    out.push(<text key={q.id} x={q.p[0]} y={y} className="grp-lab">{near.length > 3 ? `${near[0].id} +${near.length - 1}` : near.map(o => o.id).join('·')}</text>);
+  }
+  return out;
+}
+
+export function MapView() {
+  const t = useT();
+  const L = useLayout();
+  const { result: r, time, focus, selectedGroup, lang, holdUntil } = useStore();
+  const encs = encountersOf(r);
+  const focusEnc = encs.find(e => e.encounter_id === focus) || null;
+
+  // 정적 부분 (건물)
+  const staticSvg = useMemo(() => {
+    if (!r || !L) return null;
+    const live = new Set<string>(r.building.edges.flatMap(e => [e.a, e.b]));
+    return (
+      <g>
+        {L.floors.map(f => { const b = L.bands.get(f)!; return (
+          <g key={f}>
+            <rect x={0} y={b.top} width={L.W} height={b.h} rx={2} className="band" />
+            <text x={2.5} y={b.top + 6} className="floor-label">{t.floor(f)}</text>
+          </g>); })}
+        {r.building.edges.map(e => {
+          const A = L.node.get(e.a)!, B = L.node.get(e.b)!, [ax, ay] = L.PN(e.a), [bx, by] = L.PN(e.b);
+          const stair = A.floor !== B.floor, corr = A.type === 'corridor' && B.type === 'corridor';
+          return <line key={e.id} x1={ax} y1={ay} x2={bx} y2={by} className={stair ? 'e-stair' : corr ? 'e-corr' : 'e-room'} />;
+        })}
+        {r.building.nodes.map(n => {
+          const [x, y] = L.PN(n.id);
+          if (n.type === 'corridor') return <circle key={n.id} cx={x} cy={y} r={0.9} className="n-corr" />;
+          if (n.type === 'stairs') {
+            const closed = !live.has(n.id);
+            return (<g key={n.id}>
+              <rect x={x - 2} y={y - 2} width={4} height={4} rx={0.6} className={closed ? 'n-stair closed' : 'n-stair'} />
+              <text x={x} y={y + 5.6} className={closed ? 'n-sub closed' : 'n-sub'}>{closed ? t.closed : t.stairs}</text>
+            </g>);
+          }
+          const sp = n.type !== 'classroom', w = sp ? 11 : 8, lab = nodeLabel(n, lang);
+          return (<g key={n.id}>
+            <rect x={x - w / 2} y={y - 2.6} width={w} height={5.2} rx={1} className={sp ? 'n-room sp' : 'n-room'} />
+            <text x={x} y={y + 1} className={sp ? 'n-lab sp' : 'n-lab'}>{sp ? lab : lab.split(' ')[0]}</text>
+          </g>);
+        })}
+      </g>
+    );
+  }, [r, L, t, lang]);
+
+  // 카메라: 만남 순간에는 그 장소로 다가갔다가 돌아온다
+  const full: VB = L ? [0, 0, L.W, L.H] : [0, 0, 100, 100];
+  const target: VB = useMemo(() => {
+    if (!r || !L || !focusEnc || !(holdUntil > 0)) return full;
+    const [cx, cy] = cellXY(r, L, focusEnc.cell_id), w = L.W / 1.7, h = L.H / 1.7;
+    return [Math.max(0, Math.min(L.W - w, cx - w / 2)), Math.max(0, Math.min(L.H - h, cy - h / 2)), w, h];
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [r, L, focusEnc?.encounter_id, holdUntil > 0]);
+  const [vb, setVb] = useState<VB>(full);
+  const vbRef = useRef(vb);
+  useEffect(() => { vbRef.current = full; setVb(full); /* 새 결과 */ }, [L]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (reduce) { vbRef.current = target; setVb(target); return; }
+    let raf = 0;
+    const step = () => {
+      const c = vbRef.current, n = c.map((v, i) => v + (target[i] - v) * 0.14) as VB;
+      vbRef.current = n; setVb(n);
+      if (n.some((v, i) => Math.abs(v - target[i]) > 0.05)) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [target]);
+
+  if (!r || !L) return <div className="map-empty" />;
+
+  const pos = positionsAt(r, L, time);
+  // 지금까지 일어난 만남을 장소(셀)별로 누적
+  const so = new Map<string, number>();
+  for (const e of encs) if (e.time_start <= time) so.set(e.cell_id, (so.get(e.cell_id) || 0) + 1);
+  const mx = Math.max(1, ...so.values());
+  const sel = r.groups.findIndex(g => g.id === selectedGroup);
+  const colors = groupColors(r.groups.map(g => g.id));
+  const fx = focusEnc ? cellXY(r, L, focusEnc.cell_id) : null;
+  const bubble = focusEnc && fx ? {
+    left: ((fx[0] - vb[0]) / vb[2]) * 100, top: ((fx[1] - vb[1]) / vb[3]) * 100,
+    text: t.bubble(placeName(r, L, focusEnc.cell_id, t, lang), focusEnc.group_a, focusEnc.group_b, focusEnc.people),
+  } : null;
+
+  return (
+    <div className="map-wrap">
+      <svg viewBox={vb.join(' ')} className="map" role="img" aria-label={t.title}>
+        {staticSvg}
+        {[...so].map(([cid, n]) => { const [x, y] = cellXY(r, L, cid); return (
+          <circle key={cid} cx={x} cy={y} r={1.2 + 2.6 * n / mx} className="heat" style={{ opacity: 0.25 + 0.45 * n / mx }} />); })}
+        {sel >= 0 && (
+          <polyline points={r.groups[sel].path.map(id => L.PN(id).join(',')).join(' ')} className="route"
+            style={{ stroke: colors[sel] }} />
+        )}
+        {fx && <circle cx={fx[0]} cy={fx[1]} r={4.2} className="focus-ring" />}
+        {r.groups.map((g, i) => {
+          const p = pos.get(i); if (!p) return null;
+          const rad = 1.1 + Math.sqrt(g.size) * 0.22, dim = sel >= 0 && sel !== i;
+          return <circle key={g.id} cx={p[0]} cy={p[1]} r={rad} fill={colors[i]} className="grp" style={{ opacity: dim ? 0.3 : 1 }} />;
+        })}
+        {labels(r.groups.map((g, i) => ({ id: g.id, p: pos.get(i), rad: 1.1 + Math.sqrt(g.size) * 0.22 })))}
+      </svg>
+      {bubble && bubble.left > -5 && bubble.left < 105 && (
+        <div className="bubble" style={{ left: `${Math.min(80, Math.max(20, bubble.left))}%`, top: `${Math.max(8, bubble.top)}%` }}>
+          {bubble.text}
+        </div>
+      )}
+    </div>
+  );
+}

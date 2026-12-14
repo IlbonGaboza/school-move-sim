@@ -1,0 +1,11 @@
+# 학교 서버에서: docker compose up -d --build
+# 브라우저: http://<서버>:80  (학교 포트포워딩 기준 http://service.gsmsv.site:22144)
+services:
+  api:
+    build: { context: ., dockerfile: server/Dockerfile }
+    restart: unless-stopped
+  web:
+    build: { context: ., dockerfile: frontend/Dockerfile }
+    restart: unless-stopped
+    depends_on: [api]
+    ports: ["${PORT:-80}:80"]

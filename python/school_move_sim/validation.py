@@ -14,7 +14,7 @@ from core.util import parse_time
 REQUIRED = {
     "nodes": ["node_id", "floor", "node_type", "x", "y"],
     "edges": ["from_node", "to_node", "length"],
-    "groups": ["group_id", "origin_node", "destination_node", "departure_time", "group_size"],
+    "groups": ["group_id", "origin_node", "destination_node", "group_size"],  # + departure_time 또는 arrive_by
 }
 NODE_TYPES = {"classroom", "corridor", "stairs", "special", "entrance", "toilet", "other"}
 
@@ -130,12 +130,17 @@ def validate(nodes_in, edges_in, groups_in, floors_in=None) -> list[dict]:
             add("error", "group_size", gid, f"그룹 {gid} 의 인원이 비었거나 0 이하입니다")
         elif not float(size).is_integer():
             add("warning", "group_size_fraction", gid, f"그룹 {gid} 의 인원이 정수가 아닙니다")
-        try:
-            t = parse_time(g["departure_time"])
-            if t < 0:
-                add("error", "group_departure", gid, f"그룹 {gid} 의 출발 시각이 음수입니다")
-        except ValueError:
-            add("error", "group_departure", gid, f"그룹 {gid} 의 출발 시각을 읽을 수 없습니다: '{g['departure_time']}'")
+        dep_raw, arr_raw = str(g.get("departure_time", "")).strip(), str(g.get("arrive_by", "")).strip()
+        if not dep_raw and not arr_raw:
+            add("error", "group_departure", gid, f"그룹 {gid} 에 출발 시각(departure_time)도 도착 시각(arrive_by)도 없습니다")
+        for col, raw in (("departure_time", dep_raw), ("arrive_by", arr_raw)):
+            if not raw:
+                continue
+            try:
+                if parse_time(raw) < 0:
+                    add("error", "group_departure", gid, f"그룹 {gid} 의 {col} 이 음수입니다")
+            except ValueError:
+                add("error", "group_departure", gid, f"그룹 {gid} 의 {col} 을 읽을 수 없습니다: '{raw}'")
         sp = g.get("speed", "")
         if sp != "" and (_num(sp) is None or _num(sp) <= 0):
             add("error", "group_speed", gid, f"그룹 {gid} 의 속도가 0 이하이거나 숫자가 아닙니다")
