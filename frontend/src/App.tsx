@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { Suspense, lazy, useEffect } from 'react';
 import { useStore } from './store';
 import { useT } from './hooks';
 import { Footer, Header } from './components/Header';
@@ -11,7 +11,9 @@ import { GroupList } from './components/SidePanel';
 import { Report } from './components/Report';
 import { WhatIf } from './components/WhatIf';
 import { Research } from './components/Research';
-import { Scene3D, webglAvailable } from './components/Scene3D';
+import { webglAvailable } from './lib/webgl';
+// 3D(Three.js)는 3D 화면을 열 때만 내려받는다
+const Scene3D = lazy(() => import('./components/Scene3D'));
 
 /** 화면 1: 시뮬레이션 재생. 왼쪽 큰 무대 + 오른쪽 질문과 답 카드. */
 function PlayPage({ shown, can3d }: { shown: '2d' | '3d'; can3d: boolean }) {
@@ -22,7 +24,7 @@ function PlayPage({ shown, can3d }: { shown: '2d' | '3d'; can3d: boolean }) {
     <section className="play page-in">
       <div className="stage-card">
         <div className="stage">
-          {shown === '3d' ? <Scene3D /> : <MapView />}
+          {shown === '3d' ? <Suspense fallback={<p className="muted pad">{t.loading}</p>}><Scene3D /></Suspense> : <MapView />}
           <div className="hud hud-tl"><Clock size={16} /><b>{fmtTime(time)}</b><span>/ {fmtTime(result.time.duration)}</span></div>
           <div className="hud hud-tr view-seg">
             <button aria-pressed={shown === '2d'} onClick={() => setView('2d')}>{t.view2d}</button>

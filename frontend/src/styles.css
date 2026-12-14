@@ -260,6 +260,16 @@ tr.click { cursor: pointer; } tr.click:hover { background: var(--panel); }
   background: rgb(255 255 255 / .8); padding: 3px 8px; border-radius: 4px; }
 
 
+/* 3D 보기 모드 (외관 / 단면 / 층) */
+.view-modes { position: absolute; right: 10px; bottom: 10px; z-index: 2; display: flex; flex-wrap: wrap; gap: 2px; align-items: center;
+  background: rgb(255 255 255 / .92); border: 1.5px solid var(--ink); border-radius: var(--r); padding: 3px; box-shadow: var(--lift); max-width: calc(100% - 20px); }
+.view-modes button { border: 0; background: none; border-radius: 4px; padding: 4px 10px; font-size: 13px; font-weight: 500; min-height: 30px; }
+.view-modes button[aria-pressed=true] { background: var(--ink); color: #fff; }
+.view-modes .vm-ana[aria-pressed=true] { background: var(--coral); }
+.vm-sep { width: 1px; height: 20px; background: var(--line); margin: 0 3px; }
+.hint3d { max-width: 45%; }
+@media (max-width: 700px) { .hint3d { display: none; } }
+
 /* 연구자 보기 입구 (맨 아래) */
 .research-badge { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 500; color: var(--mute);
   background: rgb(255 255 255 / .8); border: 1px solid var(--line); border-radius: var(--r); padding: 3px 3px 3px 10px; }
