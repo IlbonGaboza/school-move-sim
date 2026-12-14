@@ -1,0 +1,4 @@
+node_id,floor,node_type,label,label_ja,x,y
+C1-0,1,corridor,1F 복도0,1F 廊下0,0,0
+R1-1,1,classroom,1-1 교실,1年1組,10,7
+SA1,1,stairs,1F 서쪽 계단,1F 西階段,-4,0

@@ -154,3 +154,11 @@ td.n { text-align: end; font-variant-numeric: tabular-nums; }
 tr.click { cursor: pointer; } tr.click:hover { background: var(--panel); }
 .lv-error td:first-child { color: var(--red); font-weight: 800; }
 .lv-warning td:first-child { color: #b07800; font-weight: 800; }
+
+/* 3D */
+.scene3d { border-radius: 12px; overflow: hidden; background: linear-gradient(light-dark(#f4f6f8, #121822), light-dark(#ffffff, #0e1116)); }
+.scene-host { width: 100%; touch-action: none; }
+.scene-host canvas { display: block; width: 100%; cursor: grab; }
+.scene-host canvas:active { cursor: grabbing; }
+.hint3d { position: absolute; left: 12px; bottom: 8px; margin: 0; font-size: 12px; color: var(--mute); pointer-events: none; max-width: 70%; }
+@media (max-width: 600px) { .hint3d { position: static; padding: 6px 10px; max-width: none; } }

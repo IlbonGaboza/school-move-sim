@@ -1,0 +1,23 @@
+name: test
+on:
+  push: { branches: [main] }
+  pull_request:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/setup-node@v4
+        with: { node-version: "22", cache: npm, cache-dependency-path: frontend/package-lock.json }
+      - name: Python 엔진·서버 테스트 (웹 엔진 일치 포함)
+        run: |
+          pip install -r server/requirements.txt -r python/school_move_sim/requirements.txt -r python/requirements-dev.txt httpx
+          python -m pytest python/tests server/tests -q
+      - name: 화면 타입 검사·빌드
+        working-directory: frontend
+        run: |
+          npm ci --no-audit --no-fund
+          npm run typecheck
+          npm run build

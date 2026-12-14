@@ -1,0 +1,2 @@
+group_id,origin_node,destination_node,departure_time,group_size,speed
+1-1_to_LAB,R1-1,LAB,0,28,
