@@ -162,9 +162,11 @@ export function Scene3D() {
       scene.add(route);
     }
 
+    let homeLen = home.length();
     const resize = () => {
       const W = el.clientWidth, H = Math.max(380, Math.min(720, Math.round(W * 0.72)));
       renderer.setSize(W, H); camera.aspect = W / H; camera.updateProjectionMatrix();
+      homeLen = home.length() * (camera.aspect < 1.2 ? 1.2 / camera.aspect : 1); // 좁은 화면에서는 건물 전체가 들어오도록 멀리
     };
     const ro = new ResizeObserver(resize); ro.observe(el); resize();
 
@@ -214,7 +216,7 @@ export function Scene3D() {
       const idle = now - lastTouch > 8000;
       if (idle) {
         if (holding) { goalT.set(...cellW(r, world, fe!.cell_id)); goalOff.copy(camera.position).sub(controls.target).setLength(world.size * 0.55); }
-        else { goalT.copy(center); goalOff.copy(camera.position).sub(controls.target).setLength(home.length()); }
+        else { goalT.copy(center); goalOff.copy(camera.position).sub(controls.target).setLength(homeLen); }
         const a = reduce ? 1 : 0.06;
         controls.target.lerp(goalT, a);
         const off = camera.position.clone().sub(controls.target);
