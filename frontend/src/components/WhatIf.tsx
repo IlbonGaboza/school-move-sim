@@ -8,7 +8,7 @@ export function WhatIf() {
   const stairs = result.building.stairs;
   const Q: [keyof EasyChoice, string, [string, string][]][] = [
     ['speed', t.qSpeed, [['slow', t.slow], ['normal', t.normal], ['fast', t.fast]]],
-    ['dep', t.qDep, [['plan', t.plan], ['same', t.same], ['spread', t.spread], ['split', t.split]]],
+    ['dep', t.qDep, [['plan', t.plan], ['same', t.same], ['split', t.split]]],
     ['stairs', t.qStairs, [['all', t.all], ...(stairs.length > 1 ? stairs.map(s => [s.key, t.only(lang === 'ja' ? s.label_ja : s.label)] as [string, string]) : [])]],
     ['meet', t.qMeet, [['overlap', t.overlap], ['proximity', t.proximity]]],
   ];

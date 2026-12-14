@@ -23,11 +23,6 @@ def test_closing_east_stairs_moves_everyone_west(sample, config):
         assert not any(p.startswith("SB") for p in grp.path)
 
 
-def test_spread_departure(sample, config):
-    n, e, g, c = apply_scenario(*sample, config, {"departure": "spread"})
-    assert [float(x["departure_time"]) for x in g] == [i * 20 for i in range(10)]
-    assert c["simulation_duration"] >= 330
-
 
 def test_speed_factor_scales_explicit_and_default(sample, config):
     _, _, g, c = apply_scenario(*sample, config, {"speed_factor": 0.5})
