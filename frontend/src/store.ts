@@ -6,6 +6,7 @@ import type { Encounter, InputData, Issue, MergeMode, Sample, Scenario, SimResul
 
 export type Mode = 'easy' | 'research';
 export type View = '2d' | '3d';
+export type Page = 'play' | 'report' | 'exp' | 'research';
 export interface EasyChoice { speed: 'slow' | 'normal' | 'fast'; dep: 'plan' | 'same' | 'split'; stairs: string; meet: MergeMode }
 export const EASY0: EasyChoice = { speed: 'normal', dep: 'plan', stairs: 'all', meet: 'proximity' };
 
@@ -25,6 +26,7 @@ function easyRequest(c: EasyChoice, stairs: { key: string }[]) {
 
 interface State {
   lang: Lang; mode: Mode; view: View; setView(v: View): void;
+  page: Page; setPage(p: Page): void;
   sample: Sample | null; data: InputData | null; config: Record<string, any>;
   easy: EasyChoice; base: SimResult | null; result: SimResult | null;
   loading: boolean; error: string | null; issues: Issue[];
@@ -46,13 +48,14 @@ export const useStore = create<State>((set, get) => ({
   mode: load('sms-mode') === 'research' ? 'research' : 'easy',
   view: (load('sms-view') as View) || 'auto' as unknown as View,
   setView(v) { save('sms-view', v); set({ view: v }); },
+  page: 'play', setPage(p) { set({ page: p }); },
   sample: null, data: null, config: {}, easy: EASY0, base: null, result: null,
   loading: false, error: null, issues: [],
   time: 0, playing: false, speed: 4, autoPause: true, holdUntil: 0, focus: null, finished: false,
   selectedGroup: null,
 
   setLang(l) { save('sms-lang', l); document.documentElement.lang = l; set({ lang: l }); },
-  setMode(m) { save('sms-mode', m); set({ mode: m }); },
+  setMode(m) { save('sms-mode', m); set({ mode: m, page: m === 'research' ? 'research' : 'play' }); },
 
   async init() {
     set({ loading: true, error: null });

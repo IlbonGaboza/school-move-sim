@@ -102,7 +102,7 @@ export function MapView() {
   } : null;
 
   return (
-    <div className="map-wrap">
+    <div className="map-wrap map2d" style={{ ['--ar' as string]: vb[2] / vb[3] }}>
       <svg viewBox={vb.join(' ')} className="map" role="img" aria-label={t.title}>
         {staticSvg}
         {[...so].map(([cid, n]) => { const [x, y] = cellXY(r, L, cid); return (
