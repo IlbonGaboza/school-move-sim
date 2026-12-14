@@ -2,9 +2,8 @@
 
 지원하는 조건
   speed_factor   : 모든 그룹의 걷는 속도 배율 (예 0.75, 1.25)
-  departure      : plan(예정대로) | same(모두 0초에 동시 출발) | spread(목록 순서대로 spread_seconds 간격)
+  departure      : plan(예정대로) | same(모두 0초에 동시 출발)
                    | split(반 안에서 나눠 나감: 종 치자마자 / 쉬는 시간 중간 / 다음 종 직전에 도착하도록)
-  spread_seconds : spread 일 때 간격 (기본 20초)
   split          : split 일 때 비율 {"early": 0.4, "middle": 0.4, "late": 0.2}
   break_seconds  : 쉬는 시간 길이 (기본 600초 = 10분). middle 은 그 절반에 출발, late 는 종 치기 late_margin 초 전에 도착
   late_margin    : 기본 15초
@@ -41,11 +40,10 @@ def apply_scenario(nodes_in, edges_in, groups_in, cfg: dict, scenario: dict | No
     cfg = dict(cfg)
     f = float(sc.get("speed_factor", 1) or 1)
     dep = sc.get("departure", "plan")
-    gap = float(sc.get("spread_seconds", 20))
     groups = []
     brk = float(sc.get("break_seconds", 600))
     shares = {"early": 0.4, "middle": 0.4, "late": 0.2, **(sc.get("split") or {})}
-    for i, g in enumerate(groups_in):
+    for g in groups_in:
         g = dict(g)
         if dep == "split":
             for sub in split_group(g, shares, brk, float(sc.get("late_margin", 15))):
@@ -60,8 +58,6 @@ def apply_scenario(nodes_in, edges_in, groups_in, cfg: dict, scenario: dict | No
                 pass
         if dep == "same":
             g["departure_time"] = "0"
-        elif dep == "spread":
-            g["departure_time"] = repr(i * gap)
         groups.append(g)
     if f != 1:
         cfg["default_speed"] = float(cfg.get("default_speed", 1.2)) * f
@@ -70,8 +66,6 @@ def apply_scenario(nodes_in, edges_in, groups_in, cfg: dict, scenario: dict | No
     if closed:
         ids = {nid for s in stair_sides(nodes_in) if s["key"] in closed for nid in s["node_ids"]}
         edges = [e for e in edges_in if e["from_node"] not in ids and e["to_node"] not in ids]
-    if dep == "spread":  # 늦게 출발하는 그룹도 끝까지 보이도록 시간을 늘린다
-        cfg["simulation_duration"] = max(float(cfg.get("simulation_duration", 180)), (len(groups_in) - 1) * gap + 150)
     if dep == "split":
         cfg["simulation_duration"] = max(float(cfg.get("simulation_duration", 180)), brk)
     return nodes_in, edges, groups, cfg

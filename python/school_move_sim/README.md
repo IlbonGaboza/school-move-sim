@@ -73,7 +73,7 @@ python run.py --data my_school --out output_real --scenario "東階段閉鎖" --
 서버·화면에서 쓰는 조건 변환입니다. 원본 데이터는 바꾸지 않습니다. / 元データは変更しません。
 
 - `speed_factor`: 걷는 속도 배율 / 歩く速さの倍率
-- `departure`: `plan` 예정대로 · `same` 모두 동시에 · `spread` 반마다 20초 간격 · `split` 반 안에서 나눠 나감
+- `departure`: `plan` 예정대로 · `same` 모두 동시에 · `split` 반 안에서 나눠 나감
 - `split` + `break_seconds`: 한 반을 일찍(종 직후)·중간(쉬는 시간 절반)·늦게(다음 종 15초 전 도착) 무리로 나눔. 기본 40%·40%·20%, 쉬는 시간 600초. 작은 그룹 ID 는 `G01-1`, `G01-2`, `G01-3`
 - `closed_stairs`: 막을 계단 이름 (예 `동쪽 계단`)
 

@@ -36,7 +36,7 @@ export interface SimResult {
 
 export interface Scenario {
   speed_factor?: number;
-  departure?: 'plan' | 'same' | 'spread' | 'split';
+  departure?: 'plan' | 'same' | 'split';
   split?: { early: number; middle: number; late: number };
   break_seconds?: number;
   closed_stairs?: string[];

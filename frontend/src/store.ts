@@ -6,7 +6,7 @@ import type { Encounter, InputData, Issue, MergeMode, Sample, Scenario, SimResul
 
 export type Mode = 'easy' | 'research';
 export type View = '2d' | '3d';
-export interface EasyChoice { speed: 'slow' | 'normal' | 'fast'; dep: 'plan' | 'same' | 'spread' | 'split'; stairs: string; meet: MergeMode }
+export interface EasyChoice { speed: 'slow' | 'normal' | 'fast'; dep: 'plan' | 'same' | 'split'; stairs: string; meet: MergeMode }
 export const EASY0: EasyChoice = { speed: 'normal', dep: 'plan', stairs: 'all', meet: 'proximity' };
 
 const HOLD_MS = 1800;   // 만남 순간에 멈춰 있는 시간
