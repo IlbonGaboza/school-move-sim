@@ -32,6 +32,7 @@ export interface SimResult {
   events: Record<MergeMode, CellEvent[]>;
   encounters: Record<MergeMode, Encounter[]>;
   cell_summary: Record<string, any>[];
+  cell_peaks: Record<string, [number, number, number]>; // [최대 인원, 시각, 그때 같이 있던 반 수]
 }
 
 export interface Scenario {

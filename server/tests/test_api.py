@@ -23,6 +23,7 @@ def test_simulate_default_matches_engine():
     assert len(r["events"]["proximity"]) == 12 and len(r["events"]["overlap"]) == 6
     assert len(r["encounters"]["proximity"]) == 5
     assert len(r["frames"]) == 181 and r["frames"][10][0][0] == 0
+    assert max(v[0] for v in r["cell_peaks"].values()) == 58
 
 
 def test_scenario_and_config():

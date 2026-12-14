@@ -53,3 +53,13 @@ def test_split_counts_rounding():
     from core.scenarios import split_counts
     assert split_counts(27, {"early": 0.4, "middle": 0.4, "late": 0.2}) == {"early": 11, "middle": 11, "late": 5}
     assert split_counts(10, {"early": 1, "middle": 0, "late": 0}) == {"early": 10}
+
+
+def test_peak_load(sample, config):
+    from core.analytics import peak_load
+    res = simulate(*sample, config)
+    peaks = peak_load(res.visits, {g.id: g.size for g in res.groups})
+    best = max(peaks.values())
+    assert best[0] == 58  # G07(28)+G09(30) 이 동쪽 계단 같은 칸에 동시에
+    assert all(n >= 24 for n, _, _ in peaks.values())
+    assert best[2] == 2  # 그때 같이 있던 반 수

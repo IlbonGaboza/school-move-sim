@@ -35,3 +35,30 @@ def encounters(events: list, tol: float) -> list:
         m["time_end"] = round(m["time_end"], 3)
         del m["_best"]
     return out
+
+
+def peak_load(visits: list, size_of: dict, t_max: float | None = None) -> dict:
+    """셀마다 '같은 순간 그 칸에 있던 인원'의 최댓값과 그 시각 (연속 시간, 시간 간격과 무관).
+
+    셀 방문 구간을 시간순으로 훑는다. 맞닿은 순간(한 그룹이 나가는 시각 = 다른 그룹이 들어오는 시각)도
+    같이 있었던 것으로 센다 (overlap 판정과 같은 규칙).
+    합류 후보처럼 실제 혼잡을 뜻하지는 않는다. 사람이 한꺼번에 몰릴 가능성을 보는 지표다.
+    반환: {cell_id: (최대 인원, 그 인원이 처음 된 시각, 그때 같이 있던 그룹 수)}
+    """
+    by_cell = {}
+    for v in visits:
+        if t_max is not None and v["t_in"] > t_max:
+            continue
+        by_cell.setdefault(v["cell"], []).append(v)
+    out = {}
+    for cid, vs in by_cell.items():
+        # 같은 시각이면 들어오는 쪽을 먼저 처리해서 맞닿은 순간을 포함한다
+        ev = sorted([(v["t_in"], 0, size_of[v["group"]], 1) for v in vs] + [(v["t_out"], 1, -size_of[v["group"]], -1) for v in vs])
+        cur, ng, best = 0, 0, (0, 0.0, 0)
+        for t, _, d, dg in ev:
+            cur += d
+            ng += dg
+            if cur > best[0]:
+                best = (cur, round(t, 3), ng)
+        out[cid] = best
+    return out

@@ -18,15 +18,9 @@ export function SidePanel() {
   if (!r || !L) return null;
   const encs = encountersOf(r), name = (cid: string) => placeName(r, L, cid, t, lang);
   const past = encs.filter(e => e.time_start <= time);
-  const top = placeCounts(encs, name, time)[0];
   const colors = groupColors(r.groups.map(g => g.id));
   return (
     <aside className="side">
-      <div className="key">
-        <span>{t.soFar}</span>
-        <b>{t.times(past.length)}</b>
-        <em>{t.topPlace}: {top ? `${top[0]} (${t.times(top[1].n)})` : t.none}</em>
-      </div>
       <div>
         <h2>{t.recent}</h2>
         <ul className="recent">

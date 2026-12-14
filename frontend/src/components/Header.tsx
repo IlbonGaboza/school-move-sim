@@ -1,5 +1,6 @@
 import { useStore } from '../store';
 import { useT } from '../hooks';
+import { Logo } from './Icons';
 
 export function Header() {
   const t = useT();
@@ -7,9 +8,9 @@ export function Header() {
   return (
     <header className="hdr">
       <div className="wrap hdr-in">
-        <div>
-          <h1>{t.title}</h1>
-          <p>{t.sub}</p>
+        <div className="brand">
+          <Logo />
+          <div><h1>{t.title}</h1><p>{t.sub}</p></div>
         </div>
         <div className="hdr-ctl">
           {mode === 'research' && (
@@ -25,7 +26,7 @@ export function Header() {
           </div>
         </div>
       </div>
-      <div className="dots" aria-hidden="true"><i /><i /><i /></div>
+      <div className="hills" aria-hidden="true" />
     </header>
   );
 }
