@@ -7,15 +7,52 @@ import { Clock } from './components/Icons';
 import { fmtTime } from './lib/geometry';
 import { MapView } from './components/MapView';
 import { Timeline } from './components/Timeline';
-import { SidePanel } from './components/SidePanel';
+import { GroupList } from './components/SidePanel';
 import { Report } from './components/Report';
 import { WhatIf } from './components/WhatIf';
 import { Research } from './components/Research';
 import { Scene3D, webglAvailable } from './components/Scene3D';
 
+/** 화면 1: 시뮬레이션 재생. 왼쪽 큰 무대 + 오른쪽 질문과 답 카드. */
+function PlayPage({ shown, can3d }: { shown: '2d' | '3d'; can3d: boolean }) {
+  const t = useT();
+  const { result, time, setView, finished, setPage, mode } = useStore();
+  if (!result) return null;
+  return (
+    <section className="play page-in">
+      <div className="stage-card">
+        <div className="stage">
+          {shown === '3d' ? <Scene3D /> : <MapView />}
+          <div className="hud hud-tl"><Clock size={16} /><b>{fmtTime(time)}</b><span>/ {fmtTime(result.time.duration)}</span></div>
+          <div className="hud hud-tr view-seg">
+            <button aria-pressed={shown === '2d'} onClick={() => setView('2d')}>{t.view2d}</button>
+            <button aria-pressed={shown === '3d'} disabled={!can3d} onClick={() => setView('3d')}>{t.view3d}</button>
+          </div>
+        </div>
+        <Timeline />
+        <div className="legend">
+          <span><i className="lg-dot" />{t.legendGroup}</span>
+          <span><i className="lg-heat" />{t.legendMeet}</span>
+          <span><i className="lg-stair" />{t.legendStair}</span>
+          <span className="legend-note">{t.sample}</span>
+        </div>
+      </div>
+      <aside className="play-side">
+        <div className="question">
+          <h2>{t.question}</h2>
+          <p>{t.questionSub}</p>
+        </div>
+        <Insights />
+        {mode === 'research' && <GroupList />}
+        <button className={`btn next${finished ? ' pri' : ''}`} onClick={() => setPage('report')}>{t.toReport} →</button>
+      </aside>
+    </section>
+  );
+}
+
 export default function App() {
   const t = useT();
-  const { init, mode, finished, error, loading, result, view, setView, time } = useStore();
+  const { init, mode, error, loading, result, view, page } = useStore();
   // 처음 열 때: WebGL 이 되고 화면이 넓으면 3D, 휴대폰이면 2D
   const can3d = webglAvailable();
   const shown = view === '3d' || view === '2d' ? (view === '3d' && !can3d ? '2d' : view) : (can3d && window.innerWidth >= 700 ? '3d' : '2d');
@@ -30,45 +67,20 @@ export default function App() {
     return () => cancelAnimationFrame(raf);
   }, []);
 
+  // 화면을 바꾸면 맨 위부터 보이게
+  useEffect(() => { window.scrollTo({ top: 0 }); }, [page]);
+
   return (
-    <>
+    <div className="app">
       <Header />
-      <main className="wrap">
+      <main className="page">
         {error && <div className="error"><b>{t.errorTitle}</b> {error}</div>}
         {!result && loading && <p className="muted pad">{t.loading}</p>}
-        {result && (
-          <>
-            <section className="question">
-              <h2>{t.question}</h2>
-              <p>{t.questionSub}</p>
-              <Insights />
-            </section>
-            <div className="main">
-              <div className="stage-card">
-                <div className="stage">
-                  {shown === '3d' ? <Scene3D /> : <MapView />}
-                  <div className="hud hud-tl"><Clock size={16} /><b>{fmtTime(time)}</b><span>/ {fmtTime(result.time.duration)}</span></div>
-                  <div className="hud hud-tr view-seg">
-                    <button aria-pressed={shown === '2d'} onClick={() => setView('2d')}>{t.view2d}</button>
-                    <button aria-pressed={shown === '3d'} disabled={!can3d} onClick={() => setView('3d')}>{t.view3d}</button>
-                  </div>
-                </div>
-                <Timeline />
-                <div className="legend">
-                  <span><i className="lg-dot" />{t.legendGroup}</span>
-                  <span><i className="lg-heat" />{t.legendMeet}</span>
-                  <span><i className="lg-stair" />{t.legendStair}</span>
-                </div>
-                <p className="note">{t.sample} {t.visualNote}</p>
-              </div>
-              <SidePanel />
-            </div>
-            {(finished || mode === 'research') && <Report />}
-            {mode === 'easy' ? <WhatIf /> : <Research />}
-          </>
-        )}
+        {result && page === 'play' && <PlayPage shown={shown} can3d={can3d} />}
+        {result && page === 'report' && <Report />}
+        {result && page === 'exp' && mode === 'easy' && <><WhatIf /><Footer /></>}
+        {result && page === 'research' && mode === 'research' && <Research />}
       </main>
-      <Footer />
-    </>
+    </div>
   );
 }

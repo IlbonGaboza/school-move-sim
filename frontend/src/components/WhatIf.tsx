@@ -36,8 +36,10 @@ export function WhatIf() {
     [t.mLate, mb.late?.time ?? null, mr.late?.time ?? null, mb.late ? fmtTime(mb.late.time) : '–', mr.late ? fmtTime(mr.late.time) : '–'],
   ];
   return (
-    <section className="exp">
+    <section className="exp page-in">
       <div className="sec-head"><h2 className="big">{t.expTitle}</h2><p className="muted">{t.expSub}</p></div>
+      <div className="exp-grid">
+      <div className="exp-main card">
       <div className="qs">
         {Q.map(([k, label, icon, opts]) => (
           <div className="q" key={k}>
@@ -71,7 +73,8 @@ export function WhatIf() {
           <button className="btn pri" disabled={loading} onClick={() => saveExp({ choice: easy, meets: mr.meets, peak: mr.peak?.people ?? 0, peakPlace: mr.peak?.name ?? '', late: mr.late?.time ?? 0 })}>{t.saveExp}</button>
         </div>
       </div>
-      <div className="saved">
+      </div>
+      <div className="saved card">
         <h3>{t.savedTitle}</h3>
         <p className="muted" style={{ margin: '0 0 8px' }}>{t.savedHint}</p>
         {saved.length ? (
@@ -86,6 +89,7 @@ export function WhatIf() {
               </tr>))}</tbody>
           </table></div>
         ) : <p className="muted">{t.noSaved}</p>}
+      </div>
       </div>
     </section>
   );

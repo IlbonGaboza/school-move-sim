@@ -24,7 +24,7 @@ function cellValues(r: SimResult, m: Metric): Map<string, number> {
 export function Report() {
   const t = useT();
   const L = useLayout();
-  const { result: r, lang, seek } = useStore();
+  const { result: r, lang, seek, setPage } = useStore();
   const [metric, setMetric] = useState<Metric>('pass');
   const [floor, setFloor] = useState<number | 'all'>('all');
 
@@ -68,8 +68,8 @@ export function Report() {
   const maxBin = Math.max(1, ...data.bins.map(b => b.n));
 
   return (
-    <section className="report">
-      <div className="sec-head"><div><h2 className="big">{t.repTitle}</h2><p className="muted">{t.repSub}</p></div></div>
+    <section className="report page-in">
+      <div className="sec-head"><h2 className="big">{t.repTitle}</h2><p className="muted">{t.repSub}</p></div>
       <div className="rep-grid">
         <div className="card rep-map">
           <div className="rep-bar">
@@ -129,13 +129,19 @@ export function Report() {
             <h3>{t.cTime}<small>{t.cTimeNote}</small></h3>
             <div className="vbars">
               {data.bins.map((b, i) => (
-                <div key={i} title={`${Math.round(b.t0)}${t.sec}: ${b.n}${t.people}`} onClick={() => seek(b.t0)} style={{ cursor: 'pointer' }}>
+                <div key={i} title={`${Math.round(b.t0)}${t.sec}: ${b.n}${t.people}`} onClick={() => { seek(b.t0); setPage('play'); }} style={{ cursor: 'pointer' }}>
                   <i className={b.hot ? 'hot' : ''} style={{ height: `${(b.n / maxBin) * 100}%` }} />
                 </div>
               ))}
             </div>
             <div className="vaxis"><span>0{t.sec}</span><span>{Math.round(r.time.duration / 2)}{t.sec}</span><span>{Math.round(r.time.duration)}{t.sec}</span></div>
           </div>
+          <div className="assume">
+            <b>{t.assumeTitle}</b>
+            <ul>{t.assume.map(a => <li key={a}>{a}</li>)}</ul>
+          </div>
+        </div>
+        <div className="rep-side">
           <div className="card chart">
             <h3>{t.cPlaces}</h3>
             {data.topPlaces.map(([p, n]) => (
@@ -155,10 +161,6 @@ export function Report() {
             ))}
           </div>
         </div>
-      </div>
-      <div className="assume">
-        <b>{t.assumeTitle}</b>
-        <ul>{t.assume.map(a => <li key={a}>{a}</li>)}</ul>
       </div>
     </section>
   );

@@ -118,7 +118,7 @@ export function Research() {
   const t = useT();
   const [tab, setTab] = useState<'set' | 'data' | 'res'>('set');
   return (
-    <section className="research">
+    <section className="research page-in">
       <div className="tabs" role="tablist">
         {([['set', t.tSettings], ['data', t.tData], ['res', t.tResults]] as const).map(([k, l]) => (
           <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{l}</button>

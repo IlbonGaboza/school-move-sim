@@ -201,7 +201,7 @@ export function Scene3D() {
 
     let homeLen = home.length();
     const resize = () => {
-      const W = el.clientWidth, H = Math.max(380, Math.min(720, Math.round(W * 0.68)));
+      const W = Math.max(1, el.clientWidth), H = Math.max(200, el.clientHeight || Math.round(W * 0.68));
       renderer.setSize(W, H); camera.aspect = W / H; camera.updateProjectionMatrix();
       homeLen = home.length() * (camera.aspect < 1.2 ? 1.2 / camera.aspect : 1);
     };
