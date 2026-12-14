@@ -33,10 +33,10 @@ export function Header() {
               <button onClick={() => setMode('easy')}>{t.backToEasy}</button>
             </span>
           )}
-          {/* 언어 이름은 지금 화면의 언어로 쓴다 */}
+          {/* 언어 이름은 그 언어 자체로 쓴다: 한국어 · 日本語 (어느 화면에서든 같음) */}
           <div className="seg" role="group" aria-label={t.langLabel}>
-            <button lang={lang} aria-pressed={lang === 'ko'} onClick={() => setLang('ko')}>{t.langKo}</button>
-            <button lang={lang} aria-pressed={lang === 'ja'} onClick={() => setLang('ja')}>{t.langJa}</button>
+            <button lang="ko" aria-pressed={lang === 'ko'} onClick={() => setLang('ko')}>{t.langKo}</button>
+            <button lang="ja" aria-pressed={lang === 'ja'} onClick={() => setLang('ja')}>{t.langJa}</button>
           </div>
         </div>
       </div>
