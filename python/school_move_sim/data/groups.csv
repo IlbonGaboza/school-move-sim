@@ -1,0 +1,11 @@
+group_id,origin_node,destination_node,departure_time,group_size,speed
+G01,R1-1,LAB,0,28,
+G02,R1-4,GYM,5,30,
+G03,R2-1,LAB,0,27,
+G04,R2-2,GYM,10,29,1.4
+G05,R3-3,LIB,0,25,
+G06,R3-1,LAB,20,26,1.0
+G07,R2-4,MUS,5,28,
+G08,R1-2,MUS,15,27,
+G09,R3-4,GYM,0,30,
+G10,R2-3,R3-2,30,24,

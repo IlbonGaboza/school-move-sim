@@ -1,0 +1,44 @@
+node_id,floor,node_type,label,label_ja,x,y
+C1-0,1,corridor,1F 복도0,1F 廊下0,0,0
+C1-1,1,corridor,1F 복도1,1F 廊下1,10,0
+C1-2,1,corridor,1F 복도2,1F 廊下2,20,0
+C1-3,1,corridor,1F 복도3,1F 廊下3,30,0
+C1-4,1,corridor,1F 복도4,1F 廊下4,40,0
+C1-5,1,corridor,1F 복도5,1F 廊下5,50,0
+C1-6,1,corridor,1F 복도6,1F 廊下6,60,0
+R1-1,1,classroom,1-1 교실,1-1 教室,10,7
+R1-2,1,classroom,1-2 교실,1-2 教室,20,7
+R1-3,1,classroom,1-3 교실,1-3 教室,40,7
+R1-4,1,classroom,1-4 교실,1-4 教室,50,7
+LAB,1,special,과학실,理科室,30,-7
+SA1,1,stairs,1F 서쪽 계단,1F 西階段,-4,0
+SB1,1,stairs,1F 동쪽 계단,1F 東階段,64,0
+C2-0,2,corridor,2F 복도0,2F 廊下0,0,0
+C2-1,2,corridor,2F 복도1,2F 廊下1,10,0
+C2-2,2,corridor,2F 복도2,2F 廊下2,20,0
+C2-3,2,corridor,2F 복도3,2F 廊下3,30,0
+C2-4,2,corridor,2F 복도4,2F 廊下4,40,0
+C2-5,2,corridor,2F 복도5,2F 廊下5,50,0
+C2-6,2,corridor,2F 복도6,2F 廊下6,60,0
+R2-1,2,classroom,2-1 교실,2-1 教室,10,7
+R2-2,2,classroom,2-2 교실,2-2 教室,20,7
+R2-3,2,classroom,2-3 교실,2-3 教室,40,7
+R2-4,2,classroom,2-4 교실,2-4 教室,50,7
+LIB,2,special,도서실,図書室,30,-7
+SA2,2,stairs,2F 서쪽 계단,2F 西階段,-4,0
+SB2,2,stairs,2F 동쪽 계단,2F 東階段,64,0
+C3-0,3,corridor,3F 복도0,3F 廊下0,0,0
+C3-1,3,corridor,3F 복도1,3F 廊下1,10,0
+C3-2,3,corridor,3F 복도2,3F 廊下2,20,0
+C3-3,3,corridor,3F 복도3,3F 廊下3,30,0
+C3-4,3,corridor,3F 복도4,3F 廊下4,40,0
+C3-5,3,corridor,3F 복도5,3F 廊下5,50,0
+C3-6,3,corridor,3F 복도6,3F 廊下6,60,0
+R3-1,3,classroom,3-1 교실,3-1 教室,10,7
+R3-2,3,classroom,3-2 교실,3-2 教室,20,7
+R3-3,3,classroom,3-3 교실,3-3 教室,40,7
+R3-4,3,classroom,3-4 교실,3-4 教室,50,7
+MUS,3,special,음악실,音楽室,30,-7
+SA3,3,stairs,3F 서쪽 계단,3F 西階段,-4,0
+SB3,3,stairs,3F 동쪽 계단,3F 東階段,64,0
+GYM,1,special,체육관,体育館,60,-18

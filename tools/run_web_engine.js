@@ -1,0 +1,10 @@
+const S=require('../web/sim-engine.js'),fs=require('fs');
+const [,,dir,out,cfgOverride]=process.argv;
+const rd=f=>S.parseCSV(fs.readFileSync(dir+'/'+f,'utf8'));
+const cfg=Object.assign(JSON.parse(fs.readFileSync(dir+'/config.json','utf8')),cfgOverride?JSON.parse(cfgOverride):{});
+const r=S.simulate(rd('nodes.csv'),rd('edges.csv'),rd('groups.csv'),cfg);
+fs.mkdirSync(out,{recursive:true});
+const names={positions:'positions.csv',merges:'merge_candidates.csv',cellSummary:'cell_summary.csv',groupSummary:'group_summary.csv',cellRows:'cells.csv'};
+for(const k in names) fs.writeFileSync(out+'/'+names[k],S.toCSV(r[k],S.COLS[k]));
+console.log('pos',r.positions.length,'merges',r.merges.length,'warn',r.warnings);
+console.log(r.merges.slice(0,8));

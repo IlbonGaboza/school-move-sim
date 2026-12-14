@@ -1,0 +1,704 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>교내 학생 이동 시뮬레이터</title>
+<meta name="claude:search" content="A school movement simulator that animates groups of students walking between classrooms during a break, on a three-floor building network of corridors and stairs. Users play the timeline, change cell size, speed, step and merge tolerance, load their own nodes, edges and groups CSV files, and export positions and merge-candidate tables. The interface switches between Korean and Japanese, styled like a metro line diagram.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=Noto+Sans+KR:wght@400;700&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1116);--ink:light-dark(#121417,#e9ecf1);--mute:light-dark(#5d6570,#9aa3ae);--line:light-dark(#dfe3e8,#262c35);--panel:light-dark(#f4f6f8,#161b22);--blue:#0a5cff;--red:#e6261f;--amber:#ffb400;--green:#00a05a;--corr:light-dark(#b9c0c8,#3b4450)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,"Noto Sans KR","Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
+html[lang=ja] body{font-family:Figtree,"Noto Sans JP","Noto Sans KR",system-ui,sans-serif}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
+button,select,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:13px}}
+</style>
+</head>
+<body>
+
+<style>
+header{border-bottom:6px solid var(--blue);position:relative}
+header .wrap{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between;padding-block:18px 16px}
+h1{font-weight:800;font-size:clamp(26px,4vw,40px);line-height:1.05;margin:0}
+header p{margin:6px 0 0;color:var(--mute);font-size:15px}
+.seg{display:inline-flex;border:2px solid var(--ink);border-radius:999px;overflow:hidden;flex:none}
+.seg button{border:0;background:none;padding:8px 16px;min-height:44px;font-weight:700}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+header .dots{position:absolute;left:0;right:0;bottom:-11px;display:flex;justify-content:space-around;pointer-events:none}
+header .dots i{width:16px;height:16px;border-radius:50%;background:var(--bg);border:4px solid var(--blue)}
+</style>
+<header>
+  <div class="wrap">
+    <div>
+      <h1 data-t="title">교내 학생 이동 시뮬레이터</h1>
+      <p data-t="sub">쉬는 시간, 이동 그룹이 최단 경로로 움직일 때 어디서 서로 만나는지 봅니다.</p>
+    </div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap">
+    <div class="seg" role="group" aria-label="Mode">
+      <button id="mEasy" aria-pressed="true" data-t="mEasy">쉬운 보기</button><button id="mPro" aria-pressed="false" data-t="mPro">연구자 보기</button>
+    </div>
+    <div class="seg" role="group" aria-label="Language">
+      <button id="lk" aria-pressed="true">한국어</button><button id="lj" aria-pressed="false">日本語</button>
+    </div>
+    </div>
+  </div>
+  <div class="dots" aria-hidden="true"><i></i><i></i><i></i></div>
+</header>
+
+<style>
+.main{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:20px;padding-block:28px 12px}
+@media(max-width:860px){.main{grid-template-columns:minmax(0,1fr)}}
+#map{width:100%;height:auto;display:block;background:var(--bg)}
+.note{font-size:13px;color:var(--mute);margin:6px 0 0}
+.side{display:flex;flex-direction:column;gap:14px}
+.play{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.btn{border:2px solid var(--ink);background:var(--bg);border-radius:10px;padding:8px 16px;min-height:44px;font-weight:700}
+.btn.pri{background:var(--blue);border-color:var(--blue);color:#fff}
+.clock{font-weight:800;font-size:36px;line-height:1;font-variant-numeric:tabular-nums}
+.clock small{font-size:14px;color:var(--mute);font-weight:600;margin-inline-start:6px}
+input[type=range]{width:100%;accent-color:var(--blue);min-height:32px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.stats div{background:var(--panel);border-radius:10px;padding:10px 12px}
+.stats b{display:block;font-size:26px;line-height:1.1;font-variant-numeric:tabular-nums}
+.stats span{font-size:13px;color:var(--mute)}
+.stats .hot b{color:var(--red)}
+.glist{list-style:none;margin:0;padding:0;display:grid;gap:4px;font-size:14px}
+.glist li{display:grid;grid-template-columns:14px 42px minmax(0,1fr) auto;gap:8px;align-items:center;padding:4px 0;border-bottom:1px solid var(--line)}
+.glist i{width:14px;height:14px;border-radius:50%}
+.glist em{font-style:normal;color:var(--mute);font-size:13px}
+.glist .st{font-size:12px;padding:2px 8px;border-radius:99px;background:var(--panel)}
+.glist .st.mv{background:var(--blue);color:#fff}
+h2{font-size:15px;margin:0 0 6px;font-weight:800}
+.now{font-size:14px;min-height:22px}
+.now b{color:var(--red)}
+</style>
+<style>
+.how{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;list-style:none;margin:24px 0 0;padding:0;counter-reset:h}
+.how li{counter-increment:h;display:grid;grid-template-columns:34px minmax(0,1fr);gap:10px;align-items:start;font-size:15px;line-height:1.45}
+.how li::before{content:counter(h);width:34px;height:34px;border-radius:50%;background:var(--blue);color:#fff;font-weight:800;display:grid;place-items:center}
+.how b{display:block}
+@media(max-width:700px){.how{grid-template-columns:minmax(0,1fr)}}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;margin-bottom:8px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.lg-dot{width:14px;height:14px;border-radius:50%;background:var(--blue)}
+.lg-ring{width:16px;height:16px;border-radius:50%;border:3px solid var(--red);background:color-mix(in srgb,var(--red) 30%,transparent)}
+.lg-stair{width:22px;height:0;border-top:3px dashed var(--amber)}
+.key{border:3px solid var(--red);border-radius:12px;padding:12px 14px}
+.key span{font-size:13px;font-weight:700;color:var(--red)}
+.key b{display:block;font-size:24px;line-height:1.2;margin:2px 0}
+.key em{font-style:normal;font-size:14px;color:var(--mute)}
+.nowlist{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.nowlist li{font-size:14px;padding:6px 10px;border-radius:8px;background:color-mix(in srgb,var(--red) 12%,transparent)}
+.nowlist b{color:var(--red)}
+td small,.idc{color:var(--mute);font-size:12px}
+</style>
+<section class="wrap">
+  <ol class="how">
+    <li><span><b data-t="h1t">재생을 누르세요</b><span data-t="h1">쉬는 시간이 흐르면서 반별 이동 그룹(색깔 원)이 교실에서 목적지로 움직여요.</span></span></li>
+    <li><span><b data-t="h2t">빨간 원을 보세요</b><span data-t="h2">서로 다른 그룹이 같은 지점을 거의 동시에 지나는 곳이에요. 이걸 ‘합류 후보’라고 불러요.</span></span></li>
+    <li><span><b data-t="h3t">어디가 자주 겹치는지 확인하세요</b><span data-t="h3">오른쪽 빨간 상자와 아래 ‘결과’ 탭에 장소별 횟수가 정리돼 있어요.</span></span></li>
+  </ol>
+</section>
+<section class="wrap main">
+  <div>
+    <div class="legend"><span><i class="lg-dot"></i><span data-t="lgGroup">이동 그룹 (원이 클수록 인원 많음)</span></span><span><i class="lg-ring"></i><span data-t="lgMerge">지금 겹치는 곳</span></span><span><i class="lg-stair"></i><span data-t="lgStair">계단 (층 사이 이동)</span></span></div>
+    <svg id="map" role="img" aria-label="school map"></svg>
+    <p class="note" data-t="sample">표시된 학교 건물(3층, 계단 2곳)과 이동 그룹은 모두 예시용 가정 데이터입니다. 실제 평면도·시간표가 오면 ‘연구자 보기’의 데이터 탭에서 교체하세요.</p>
+  </div>
+  <div class="side">
+    <div class="key"><span data-t="keyTitle">가장 자주 겹치는 곳</span><b id="keyPlace"></b><em id="keyDetail"></em></div>
+    <div class="play">
+      <button class="btn pri" id="pp" data-t="play">재생</button>
+      <button class="btn" id="rs" data-t="restart">처음으로</button>
+      <label style="display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:700"><span data-t="spdL">재생 속도</span><select class="btn" id="spd" aria-label="speed"><option value="1">×1</option><option value="2">×2</option><option value="4" selected>×4</option><option value="8">×8</option></select></label>
+      <span class="clock" id="clock">0<small>s</small></span>
+    </div>
+    <input type="range" id="tl" min="0" max="180" value="0" aria-label="time">
+    <div class="stats">
+      <div><b id="sMove">0</b><span data-t="sMove">이동 중 그룹</span></div>
+      <div class="hot"><b id="sMerge">0</b><span data-t="sMerge">지금 겹치는 지점</span></div>
+      <div><b id="sTotal">0</b><span data-t="sTotal">전체 겹침 횟수</span></div>
+    </div>
+    <div><h2 data-t="nowTitle">지금 겹치는 곳</h2><ul class="nowlist" id="now"></ul></div>
+    <div>
+      <h2 data-t="groups">이동 그룹</h2><p class="note" style="margin:0 0 6px" data-t="pickHint">반을 누르면 그 반이 가는 길이 지도에 표시돼요.</p>
+      <ul class="glist" id="glist"></ul>
+    </div>
+    <label style="font-size:14px;display:flex;gap:8px;align-items:center"><input type="checkbox" id="heat" style="width:20px;height:20px"> <span data-t="heat">자주 겹친 곳을 지도에 표시</span></label>
+    <label class="pro" style="font-size:14px;display:flex;gap:8px;align-items:center"><input type="checkbox" id="showCells" style="width:20px;height:20px"> <span data-t="showCells">셀 경계 표시</span></label>
+  </div>
+</section>
+
+<style>
+.tabs{display:flex;gap:4px;border-bottom:2px solid var(--ink);margin-top:20px;overflow-x:auto}
+.tabs button{border:0;background:none;padding:10px 16px;min-height:44px;font-weight:700;border-radius:10px 10px 0 0;flex:none}
+.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg)}
+.pane{padding-block:20px 48px}
+.pane[hidden]{display:none}
+.form{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}
+.form label{display:grid;gap:4px;font-size:14px;font-weight:600}
+.form input,.form select{border:2px solid var(--line);border-radius:8px;padding:8px 10px;font-size:16px;background:var(--bg);min-height:44px}
+.form small{font-weight:400;color:var(--mute);font-size:13px}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px;align-items:center}
+textarea{width:100%;min-height:160px;border:2px solid var(--line);border-radius:8px;padding:10px;font:13px/1.45 ui-monospace,Menlo,Consolas,monospace;background:var(--bg)}
+.dgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+.dgrid h3{font-size:15px;margin:0 0 6px}
+.warn{color:var(--red);font-size:14px;white-space:pre-wrap}
+.ok{color:var(--green);font-size:14px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:start;padding:6px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font-weight:800;border-bottom:2px solid var(--ink)}
+td.n{text-align:end;font-variant-numeric:tabular-nums}
+.outs{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-bottom:24px}
+.outs>div{border:2px solid var(--line);border-radius:12px;padding:12px 14px}
+.outs b{display:block}
+.outs span{font-size:13px;color:var(--mute)}
+.outs .row{margin-top:8px}
+.outs .btn{padding:6px 12px;font-size:14px}
+.tw{max-height:420px;overflow:auto;border:1px solid var(--line);border-radius:8px}
+.doc{max-width:760px}
+.doc h3{font-size:20px;margin:28px 0 8px}
+.doc li{margin-bottom:4px}
+.caution{border-inline-start:6px solid var(--red);padding:10px 14px;background:var(--panel);border-radius:0 10px 10px 0}
+</style>
+<style>
+.play2{background:var(--panel);border-radius:16px;padding:20px;margin-top:20px}
+.play2 h2{font-size:22px;margin:0 0 4px}
+.play2>p{margin:0 0 14px;color:var(--mute);font-size:15px}
+.qs{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:18px}
+.q b{display:block;font-size:16px;margin-bottom:6px}
+.q .opts{display:flex;flex-wrap:wrap;gap:6px}
+.q .opts button{border:2px solid var(--ink);background:var(--bg);border-radius:999px;padding:6px 14px;min-height:44px;font-weight:700;font-size:15px}
+.q .opts button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
+.q small{display:block;color:var(--mute);font-size:13px;margin-top:6px}
+.cmp{margin-top:16px;font-size:17px;font-weight:700}
+.cmp .up{color:var(--red)}.cmp .down{color:var(--green)}
+body.easy .pro{display:none!important}
+</style>
+<section class="wrap easy-only" id="playground">
+  <div class="play2">
+    <h2 data-t="pgT">이렇게 바꾸면 어떻게 될까?</h2>
+    <p data-t="pgS">버튼을 눌러 상황을 바꾸면 바로 다시 계산돼요. 겹치는 횟수가 어떻게 달라지는지 비교해 보세요.</p>
+    <div class="qs" id="qs"></div>
+    <div class="cmp" id="cmp"></div>
+    <div class="row"><button class="btn" id="easyReset" data-t="easyReset">처음 상태로</button></div>
+  </div>
+</section>
+<section class="wrap">
+  <div class="tabs" role="tablist">
+    <button role="tab" class="pro" id="t-set" aria-selected="true" data-t="tSet">설정</button>
+    <button role="tab" class="pro" id="t-data" aria-selected="false" data-t="tData">데이터</button>
+    <button role="tab" id="t-out" aria-selected="false" data-t="tOut">결과</button>
+    <button role="tab" id="t-doc" aria-selected="false" data-t="tDoc">설명</button>
+  </div>
+
+  <div class="pane" id="p-set">
+    <div class="form" id="cfgForm"></div>
+    <div class="row">
+      <button class="btn pri" id="run" data-t="run">이 설정으로 다시 실행</button>
+      <button class="btn" id="cfgReset" data-t="cfgReset">기본값으로</button>
+      <span class="ok" id="runMsg"></span>
+    </div>
+    <p class="note" data-t="cfgNote">모든 기본값은 연구팀이 아직 확정하지 않은 가정값입니다.</p>
+  </div>
+
+  <div class="pane" id="p-data" hidden>
+    <p class="note" data-t="dataNote">CSV를 붙여넣거나 파일로 불러온 뒤 ‘데이터 적용’을 누르세요. 열 이름은 개발 요청 자료의 형식을 따릅니다.</p>
+    <div class="dgrid">
+      <div><h3>nodes.csv</h3><textarea id="dNodes" spellcheck="false"></textarea><input type="file" accept=".csv,text/csv" data-for="dNodes"></div>
+      <div><h3>edges.csv</h3><textarea id="dEdges" spellcheck="false"></textarea><input type="file" accept=".csv,text/csv" data-for="dEdges"></div>
+      <div><h3>groups.csv</h3><textarea id="dGroups" spellcheck="false"></textarea><input type="file" accept=".csv,text/csv" data-for="dGroups"></div>
+    </div>
+    <div class="row">
+      <button class="btn pri" id="apply" data-t="apply">데이터 적용</button>
+      <button class="btn" id="sample" data-t="sampleBtn">예시 데이터로 되돌리기</button>
+    </div>
+    <p class="warn" id="warn"></p>
+  </div>
+
+  <div class="pane" id="p-out" hidden>
+    <div class="outs pro" id="outs"></div>
+    <h2 class="pro" data-t="mergeList">합류 후보 전체 목록 (시간순)</h2>
+    <div class="tw scroll pro" id="mergeTable"></div>
+    <h2 style="margin-top:24px" class="easy-first" data-t="cellTop">장소별 합류 후보</h2>
+    <div class="tw scroll" id="cellTable"></div>
+    <p class="caution" data-t="caution">합류 후보는 실제 혼잡을 뜻하지 않습니다. 사람의 흐름이 모일 가능성을 보여주는 지표이며, 혼잡 여부와 규모는 따로 검증해야 합니다.</p>
+  </div>
+
+  <div class="pane doc" id="p-doc" hidden></div>
+</section>
+
+<script>
+/*ENGINE*/
+</script>
+<script>
+/*SAMPLE*/
+</script>
+<script>
+{
+const T = {
+  ko: {
+    title:'교내 학생 이동 시뮬레이터', sub:'쉬는 시간, 이동 그룹이 최단 경로로 움직일 때 어디서 서로 만나는지 봅니다.',
+    sample:'표시된 학교 건물(3층, 계단 2곳)과 이동 그룹은 모두 예시용 가정 데이터입니다. 실제 평면도·시간표가 오면 ‘연구자 보기’의 데이터 탭에서 교체하세요.',
+    play:'재생', pause:'일시정지', restart:'처음으로', sMove:'이동 중 그룹', sMerge:'지금 겹치는 지점', sTotal:'전체 겹침 횟수',
+    groups:'이동 그룹', heat:'자주 겹친 곳을 지도에 표시', showCells:'셀 경계 표시',
+    tSet:'설정', tData:'데이터', tOut:'결과', tDoc:'설명', run:'이 설정으로 다시 실행', cfgReset:'기본값으로',
+    cfgNote:'모든 기본값은 연구팀이 아직 확정하지 않은 가정값입니다.', ran:'다시 실행했습니다.',
+    dataNote:'CSV를 붙여넣거나 파일로 불러온 뒤 ‘데이터 적용’을 누르세요. 열 이름은 개발 요청 자료의 형식을 따릅니다.',
+    apply:'데이터 적용', sampleBtn:'예시 데이터로 되돌리기', applied:'적용했습니다.',
+    mergeList:'합류 후보 전체 목록 (시간순)', cellTop:'장소별 합류 후보',
+    caution:'합류 후보는 실제 혼잡을 뜻하지 않습니다. 사람의 흐름이 모일 가능성을 보여주는 지표이며, 혼잡 여부와 규모는 따로 검증해야 합니다.',
+    waiting:'대기', moving:'이동 중', arrived:'도착', floor:'층', people:'명', nowNone:'지금은 겹치는 곳이 없어요', nowAt:'합류 후보',
+    download:'다운로드', copy:'복사', copied:'복사했습니다', dlFail:'다운로드를 사용할 수 없어 복사를 이용하세요', rows:'행',
+    o_pos:['positions.csv','각 시각의 그룹별 위치'], o_merge:['merge_candidates.csv','합류 후보 목록'], o_cell:['cell_summary.csv','셀별 통과 그룹·인원·합류 후보 집계'],
+    o_group:['group_summary.csv','그룹별 경로·도착 시각'], o_cells:['cells.csv','셀 정의(엣지를 셀 크기로 나눔)'],
+    c:{simulation_step_seconds:['시간 간격','초, 위치를 갱신하는 간격'],cell_size:['셀 크기','m, 통로를 나누는 칸의 길이'],
+       merge_time_tolerance_seconds:['합류 판정 시간','초, 이 시간 안에 같은 셀을 지나면 합류 후보'],default_speed:['기본 이동 속도','m/s, groups.csv에 속도가 없을 때'],
+       simulation_duration:['시뮬레이션 길이','초'],path_tie_rule:['최단 경로가 여러 개일 때',''],random_seed:['무작위 시드','무작위 선택일 때만 사용']},
+    tie:{fixed:'고정 순서 (노드 ID 사전순 첫 경로)',random:'무작위 (시드 고정)'},
+    th:{place:'장소',time:'시각',groups:'겹친 그룹',ppl:'관련 인원',cell:'셀 ID',ev:'횟수',allg:'관련 그룹',maxp:'최대 인원'},
+    h1t:'재생을 누르세요', h1:'쉬는 시간이 흐르면서 반별 이동 그룹(색깔 원)이 교실에서 목적지로 움직여요.',
+    h2t:'빨간 원을 보세요', h2:'서로 다른 그룹이 같은 지점을 거의 동시에 지나는 곳이에요. 이걸 ‘합류 후보’라고 불러요.',
+    h3t:'어디가 자주 겹치는지 확인하세요', h3:'오른쪽 빨간 상자와 아래 ‘결과’ 탭에 장소별 횟수가 정리돼 있어요.',
+    lgGroup:'이동 그룹 (원이 클수록 인원 많음)', lgMerge:'지금 겹치는 곳', lgStair:'계단 (층 사이 이동)',
+    mEasy:'쉬운 보기', mPro:'연구자 보기', spdL:'재생 속도', pickHint:'반을 누르면 그 반이 가는 길이 지도에 표시돼요.',
+    pgT:'이렇게 바꾸면 어떻게 될까?', pgS:'버튼을 눌러 상황을 바꾸면 바로 다시 계산돼요. 겹치는 횟수가 어떻게 달라지는지 비교해 보세요.', easyReset:'처음 상태로',
+    q:{speed:['걷는 속도',{slow:'천천히',normal:'보통',fast:'빠르게'},'모든 반이 걷는 속도를 함께 바꿔요.'],
+       dep:['교실에서 나가는 시간',{plan:'예정대로',same:'다 같이 동시에',spread:'반마다 20초씩 나눠서'},'종이 치고 반마다 언제 나가는지예요.'],
+       stair:['쓸 수 있는 계단',{all:'모두'},'계단 하나를 막으면 다른 길로 돌아가요.'],
+       tol:['얼마나 가까우면 ‘겹쳤다’고 볼까',{t0:'같은 순간만',t2:'2초 안',t5:'5초 안'},'같은 지점을 이 시간 안에 지나면 겹친 것으로 세요.']},
+    only:l=>`${l}만`, cmpSame:n=>`처음 상태와 같아요: 겹침 ${n}번`, cmpDiff:(a,b)=>`처음 상태 겹침 ${a}번 → 지금 ${b}번`, noPath:'갈 수 없는 반이 있어요: ',
+    keyTitle:'가장 자주 겹치는 곳', keyDetail:(n,g,p)=>`${n}번 겹침 · 관련 그룹 ${g}개 · 한 번에 최대 ${p}명`, keyNone:'겹치는 곳 없음',
+    nowTitle:'지금 겹치는 곳', fl:f=>`${f}층`, corridor:'복도', near:l=>`${l} 근처`, front:l=>`${l} 앞`, entr:l=>`${l} 입구`, sep:' · ',
+  },
+  ja: {
+    title:'校内移動シミュレーター', sub:'休み時間、移動グループが最短経路で動くとき、どこで出会うかを確認します。',
+    sample:'表示している校舎（3階建て・階段2か所）と移動グループはすべて例示用の仮データです。実際の平面図・時間割が届いたら「研究者向け」の「データ」タブで差し替えてください。',
+    play:'再生', pause:'一時停止', restart:'最初から', sMove:'移動中のグループ', sMerge:'今重なっている地点', sTotal:'重なりの合計回数',
+    groups:'移動グループ', heat:'よく重なった場所を地図に表示', showCells:'セルの境界を表示',
+    tSet:'設定', tData:'データ', tOut:'結果', tDoc:'説明', run:'この設定で再実行', cfgReset:'初期値に戻す',
+    cfgNote:'初期値はすべて、研究チームでまだ確定していない仮の値です。', ran:'再実行しました。',
+    dataNote:'CSVを貼り付けるかファイルから読み込み、「データを適用」を押してください。列名は開発依頼資料の形式に従います。',
+    apply:'データを適用', sampleBtn:'例示データに戻す', applied:'適用しました。',
+    mergeList:'合流候補の全一覧（時刻順）', cellTop:'場所別の合流候補',
+    caution:'合流候補は実際の混雑を意味しません。人の流れが集中する可能性を示す指標であり、混雑の有無や規模は別途検証が必要です。',
+    waiting:'待機', moving:'移動中', arrived:'到着', floor:'階', people:'人', nowNone:'今は重なっている場所はありません', nowAt:'合流候補',
+    download:'ダウンロード', copy:'コピー', copied:'コピーしました', dlFail:'ダウンロードが使えないため、コピーをご利用ください', rows:'行',
+    o_pos:['positions.csv','各時刻のグループ別位置'], o_merge:['merge_candidates.csv','合流候補の一覧'], o_cell:['cell_summary.csv','セル別の通過グループ・人数・合流候補の集計'],
+    o_group:['group_summary.csv','グループ別の経路・到着時刻'], o_cells:['cells.csv','セル定義（エッジをセルサイズで分割）'],
+    c:{simulation_step_seconds:['時間間隔','秒、位置を更新する間隔'],cell_size:['セルサイズ','m、通路を区切る長さ'],
+       merge_time_tolerance_seconds:['合流判定時間','秒、この時間内に同じセルを通れば合流候補'],default_speed:['標準移動速度','m/s、groups.csvに速度がない場合'],
+       simulation_duration:['シミュレーション時間','秒'],path_tie_rule:['最短経路が複数ある場合',''],random_seed:['乱数シード','ランダム選択のときのみ使用']},
+    tie:{fixed:'固定順（ノードIDの辞書順で最初の経路）',random:'ランダム（シード固定）'},
+    th:{place:'場所',time:'時刻',groups:'重なったグループ',ppl:'関係人数',cell:'セルID',ev:'回数',allg:'関係グループ',maxp:'最大人数'},
+    h1t:'再生を押してください', h1:'休み時間が進むにつれ、クラスごとの移動グループ（色の丸）が教室から目的地へ動きます。',
+    h2t:'赤い丸に注目', h2:'異なるグループが同じ地点をほぼ同時に通る場所です。これを「合流候補」と呼びます。',
+    h3t:'どこでよく重なるか確認', h3:'右の赤い枠と下の「結果」タブに、場所ごとの回数がまとめてあります。',
+    lgGroup:'移動グループ（丸が大きいほど人数が多い）', lgMerge:'今重なっている場所', lgStair:'階段（階の間の移動）',
+    mEasy:'かんたん表示', mPro:'研究者向け', spdL:'再生速度', pickHint:'クラスを押すと、そのクラスが通る道が地図に表示されます。',
+    pgT:'こう変えたらどうなる？', pgS:'ボタンで状況を変えると、すぐに再計算されます。重なる回数がどう変わるか比べてみましょう。', easyReset:'最初の状態に戻す',
+    q:{speed:['歩く速さ',{slow:'ゆっくり',normal:'ふつう',fast:'はやく'},'すべてのクラスの歩く速さをまとめて変えます。'],
+       dep:['教室を出るタイミング',{plan:'予定どおり',same:'全クラス同時',spread:'クラスごとに20秒ずつずらす'},'チャイムのあと、各クラスがいつ出るかです。'],
+       stair:['使える階段',{all:'すべて'},'階段をひとつ使えなくすると、別の道を回ります。'],
+       tol:['どのくらい近ければ「重なった」とするか',{t0:'同じ瞬間だけ',t2:'2秒以内',t5:'5秒以内'},'同じ地点をこの時間内に通ったら、重なったと数えます。']},
+    only:l=>`${l}のみ`, cmpSame:n=>`最初の状態と同じ：重なり${n}回`, cmpDiff:(a,b)=>`最初の状態の重なり${a}回 → 今は${b}回`, noPath:'行けないクラスがあります：',
+    keyTitle:'最もよく重なる場所', keyDetail:(n,g,p)=>`${n}回重なる・関係グループ${g}組・一度に最大${p}人`, keyNone:'重なる場所なし',
+    nowTitle:'今重なっている場所', fl:f=>`${f}階`, corridor:'廊下', near:l=>`${l}付近`, front:l=>`${l}前`, entr:l=>`${l}入口`, sep:'・',
+  }
+};
+
+const DOC = {
+ko: `<h3>이 페이지는</h3>
+<p>학교 건물을 노드(교실·복도 분기점·계단)와 엣지(통로)로 이루어진 네트워크로 표현하고, 같은 조건으로 움직이는 학생들을 하나의 <b>이동 그룹</b>으로 묶어 쉬는 시간의 이동을 재현합니다. 서로 다른 그룹이 같은 셀에 있으면 그 셀을 <b>합류 후보</b>로 기록합니다.</p>
+<h3>사용 방법</h3>
+<ol><li>위 지도에서 <b>재생</b>을 누르거나 시간 막대를 움직여 그룹의 움직임을 봅니다. 빨간 표시는 지금 합류 후보인 셀입니다.</li>
+<li><b>설정</b> 탭에서 셀 크기, 시간 간격, 속도, 합류 판정 시간, 최단 경로 선택 규칙을 바꾸고 다시 실행합니다.</li>
+<li><b>데이터</b> 탭에서 실제 nodes/edges/groups CSV로 바꿉니다.</li>
+<li><b>결과</b> 탭에서 CSV를 내려받거나 복사합니다.</li></ol>
+<h3>처리 규칙</h3>
+<ul><li>경로: 통로 길이를 가중치로 한 최단 경로(Dijkstra).</li>
+<li>최단 경로가 여러 개일 때: <b>고정 순서</b>(기본)는 노드 ID를 앞에서부터 사전순으로 비교해 가장 앞서는 경로, <b>무작위</b>는 시드를 고정한 난수로 하나를 고릅니다.</li>
+<li>셀: 각 통로를 <code>cell_size</code>에 가장 가까운 같은 길이 칸으로 나눕니다(칸 수 = 반올림(길이 ÷ cell_size), 최소 1).</li>
+<li>위치: 그룹은 출발 시각부터 일정 속도로 움직이고, 시간 간격마다 위치와 셀을 기록합니다. 출발 전과 도착 후는 기록하지 않습니다.</li>
+<li>합류 후보: 어떤 시각에 한 셀에 그룹이 있고, 판정 시간(=<code>merge_time_tolerance_seconds</code>) 안에 같은 셀에 있었던 서로 다른 그룹이 2개 이상이면 후보입니다. 같은 셀에서 같은 그룹 조합이 연속되면 한 건으로 묶습니다.</li>
+<li><code>accessible=0</code>인 통로는 경로에서 제외합니다.</li></ul>
+<h3>입력 형식</h3>
+<ul><li><code>nodes.csv</code>: node_id, floor, node_type, label, x, y (선택: label_ja)</li>
+<li><code>edges.csv</code>: from_node, to_node, length, accessible (선택: length_is_assumed — 실측이 아니면 1)</li>
+<li><code>groups.csv</code>: group_id, origin_node, destination_node, departure_time(초 또는 분:초), group_size, speed(비우면 기본 속도)</li></ul>
+<h3>지금 쓰고 있는 가정값</h3>
+<ul><li>건물: 3층, 층마다 복도(60m)와 교실 4개, 특별실 1개, 서쪽·동쪽 계단. 1층에 체육관(통로 25m).</li>
+<li>통로 길이: 복도 칸 10m, 교실 문~복도 7m, 계단 한 층 14m — 모두 실측 아님.</li>
+<li>설정 기본값: 시간 간격 1초, 셀 2m, 합류 판정 2초, 속도 1.2m/s, 180초.</li>
+<li>이동 그룹 10개와 인원·출발 시각은 예시입니다. 개인을 식별할 정보는 쓰지 않습니다.</li></ul>
+<h3>Python 버전</h3>
+<p>같은 규칙의 Python 프로그램(NetworkX 사용)이 함께 제공됩니다. 같은 입력이면 같은 CSV가 나오며, 실행 방법은 Python 패키지의 README에 있습니다.</p>
+<h3>더 필요한 실제 데이터</h3>
+<ul><li>층별 평면도와 노드·엣지 ID 목록, 계단 연결 관계</li><li>통로 길이(대략적인 값이라도)</li><li>대상 쉬는 시간의 시간표, 반별 인원, 출발·도착 교실</li></ul>`,
+ja: `<h3>このページについて</h3>
+<p>校舎をノード（教室・廊下の分岐点・階段）とエッジ（通路）からなるネットワークとして表し、同じ条件で動く生徒をひとつの<b>移動グループ</b>にまとめて、休み時間の移動を再現します。異なるグループが同じセルにいる場合、そのセルを<b>合流候補</b>として記録します。</p>
+<h3>使い方</h3>
+<ol><li>上の地図で<b>再生</b>を押すか、時間バーを動かしてグループの動きを確認します。赤い印は現在合流候補になっているセルです。</li>
+<li><b>設定</b>タブでセルサイズ・時間間隔・速度・合流判定時間・最短経路の選択ルールを変更し、再実行します。</li>
+<li><b>データ</b>タブで実際の nodes/edges/groups CSV に差し替えます。</li>
+<li><b>結果</b>タブで CSV をダウンロードまたはコピーします。</li></ol>
+<h3>処理ルール</h3>
+<ul><li>経路：通路の長さを重みとした最短経路（Dijkstra）。</li>
+<li>最短経路が複数ある場合：<b>固定順</b>（初期設定）はノードIDを先頭から辞書順で比べて最も前に来る経路、<b>ランダム</b>はシードを固定した乱数でひとつを選びます。</li>
+<li>セル：各通路を <code>cell_size</code> に最も近い等しい長さの区間に分けます（区間数 = 四捨五入(長さ ÷ cell_size)、最小1）。</li>
+<li>位置：グループは出発時刻から一定速度で移動し、時間間隔ごとに位置とセルを記録します。出発前と到着後は記録しません。</li>
+<li>合流候補：ある時刻にあるセルにグループがいて、判定時間（<code>merge_time_tolerance_seconds</code>）以内に同じセルにいた異なるグループが2つ以上ある場合を候補とします。同じセルで同じ組み合わせが続く場合は1件にまとめます。</li>
+<li><code>accessible=0</code> の通路は経路から除きます。</li></ul>
+<h3>入力形式</h3>
+<ul><li><code>nodes.csv</code>：node_id, floor, node_type, label, x, y（任意：label_ja）</li>
+<li><code>edges.csv</code>：from_node, to_node, length, accessible（任意：length_is_assumed — 実測でなければ1）</li>
+<li><code>groups.csv</code>：group_id, origin_node, destination_node, departure_time（秒または分:秒）, group_size, speed（空欄なら標準速度）</li></ul>
+<h3>現在使っている仮の値</h3>
+<ul><li>校舎：3階建て、各階に廊下（60m）と教室4つ、特別教室1つ、西・東の階段。1階に体育館（通路25m）。</li>
+<li>通路の長さ：廊下の区間10m、教室の入口〜廊下7m、階段1階分14m — いずれも実測ではありません。</li>
+<li>設定の初期値：時間間隔1秒、セル2m、合流判定2秒、速度1.2m/s、180秒。</li>
+<li>移動グループ10組と人数・出発時刻は例示です。個人を特定できる情報は使いません。</li></ul>
+<h3>Python版</h3>
+<p>同じルールのPythonプログラム（NetworkX使用）を併せて提供します。同じ入力なら同じCSVが出力されます。実行方法はPythonパッケージのREADMEにあります。</p>
+<h3>追加で必要な実データ</h3>
+<ul><li>階ごとの平面図とノード・エッジIDの一覧、階段の接続関係</li><li>通路の長さ（おおよその値でも可）</li><li>対象となる休み時間の時間割、クラスごとの人数、出発・到着教室</li></ul>`
+};
+
+const $ = id => document.getElementById(id);
+const escH = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const COLORS = ['#0a5cff','#00a05a','#f0a800','#7b4fd6','#f07c00','#00a3a3','#d6336c','#8a6a2f','#5b7083','#6aa316'];
+const DEF_CFG = Object.assign({}, SAMPLE.config);
+let lang = 'ko', cfg = Object.assign({}, DEF_CFG), data = { nodes: SAMPLE.nodes, edges: SAMPLE.edges, groups: SAMPLE.groups };
+let R = null, step = 0, playing = false, last = 0, acc = 0;
+let mode = 'easy', sel = null, baseN = null;
+const EASY0 = { speed: 'normal', dep: 'plan', stair: 'all', tol: 't2' };
+let easy = Object.assign({}, EASY0);
+try { const l = localStorage.getItem('sms-lang'); if (l === 'ja' || l === 'ko') lang = l; const m = localStorage.getItem('sms-mode'); if (m === 'pro') mode = 'pro'; } catch (e) {}
+
+const t = k => T[lang][k];
+
+function setLang(l) {
+  lang = l; document.documentElement.lang = l === 'ja' ? 'ja' : 'ko';
+  try { localStorage.setItem('sms-lang', l); } catch (e) {}
+  $('lk').setAttribute('aria-pressed', l === 'ko'); $('lj').setAttribute('aria-pressed', l === 'ja');
+  document.querySelectorAll('[data-t]').forEach(el => { const v = T[l][el.dataset.t]; if (typeof v === 'string') el.textContent = v; });
+  document.title = t('title');
+  $('pp').textContent = playing ? t('pause') : t('play');
+  $('p-doc').innerHTML = DOC[l];
+  buildForm(); buildQs(); drawStatic(); renderSide(); renderOut(); drawFrame(); renderCmp();
+}
+
+/* ---------- map geometry ---------- */
+const PADX = 10, GAP = 3;
+let floors = [], bounds = null, band = new Map(), totalH = 0;
+function geom() {
+  const ns = [...R.nodes.values()];
+  floors = [...new Set(ns.map(n => n.floor))].sort((a, b) => b - a);
+  const xs = ns.map(n => n.x);
+  bounds = { x0: Math.min(...xs) - PADX, x1: Math.max(...xs) + PADX };
+  band = new Map(); let top = 0;
+  for (const f of floors) {
+    const ys = ns.filter(n => n.floor === f).map(n => n.y), hi = Math.max(...ys) + 9, lo = Math.min(...ys) - 7;
+    band.set(f, { top, hi, h: hi - lo }); top += hi - lo + GAP;
+  }
+  totalH = top - GAP;
+}
+function P(x, y, f) { const b = band.get(f); return [x - bounds.x0, b.top + (b.hi - y)]; }
+const PN = id => { const n = R.nodes.get(id); return P(n.x, n.y, n.floor); };
+function cellXY(cid) {
+  const c = R.cells.get(cid), e = R.edges.get(c.edge_id);
+  const [ax, ay] = PN(e.a), [bx, by] = PN(e.b), r = (c.k + 0.5) / e.n;
+  return [ax + (bx - ax) * r, ay + (by - ay) * r];
+}
+const nodeLabel = n => lang === 'ja' ? n.label_ja : n.label;
+
+const stripF = s => String(s).replace(/^\d+\s*(F|층|階)\s*/i, '');
+function place(cid) {
+  const c = R.cells.get(cid), e = R.edges.get(c.edge_id), A = R.nodes.get(e.a), B = R.nodes.get(e.b), T_ = T[lang];
+  if (A.floor !== B.floor) return `${stripF(nodeLabel(A))} ${Math.min(A.floor, B.floor)}↔${T_.fl(Math.max(A.floor, B.floor))}`;
+  const st = [A, B].find(n => n.type === 'stairs');
+  if (st) return `${T_.fl(st.floor)} ${T_.entr(stripF(nodeLabel(st)))}`;
+  const rm = [A, B].find(n => n.type !== 'corridor');
+  if (rm) return T_.front(nodeLabel(rm));
+  let best = null, bd = Infinity;
+  for (const n of R.nodes.values()) if (n.floor === c.floor && n.type !== 'corridor') { const d = Math.hypot(n.x - c.x, n.y - c.y); if (d < bd) { bd = d; best = n; } }
+  return `${T_.fl(c.floor)} ${T_.corridor}${best ? T_.sep + T_.near(stripF(nodeLabel(best))) : ''}`;
+}
+function byPlace() {
+  const m = new Map(), gapT = Number(R.cfg.merge_time_tolerance_seconds) + R.dt + 1e-9;
+  for (const x of R.merges) {
+    const p = place(x.cell_id);
+    if (!m.has(p)) m.set(p, { place: p, n: 0, lastEnd: new Map(), groups: new Set(), maxp: 0 });
+    const o = m.get(p), t0 = +x.time, t1 = +x.time_end, last = o.lastEnd.get(x.group_ids);
+    if (last == null || t0 > last + gapT) o.n++;
+    o.lastEnd.set(x.group_ids, Math.max(t1, last ?? -Infinity));
+    x.group_ids.split(';').forEach(g => o.groups.add(g)); o.maxp = Math.max(o.maxp, x.total_people);
+  }
+  return [...m.values()].sort((a, b) => b.n - a.n || b.maxp - a.maxp);
+}
+function drawStatic() {
+  if (!R) return;
+  const W = bounds.x1 - bounds.x0, H = totalH;
+  const svg = $('map'); svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  let s = '';
+  floors.forEach(f => {
+    const b = band.get(f);
+    s += `<rect x="0" y="${b.top}" width="${W}" height="${b.h}" fill="var(--panel)" rx="2"/>`;
+    s += `<text x="2.5" y="${b.top + 6}" font-size="4.2" font-weight="800" fill="var(--ink)">${escH(f)}${lang === 'ja' ? '階' : '층'}</text>`;
+  });
+  let heat = '';
+  if ($('heat').checked) {
+    const mx = Math.max(1, ...R.cellSummary.map(c => c.merge_events));
+    for (const c of R.cellSummary) if (c.merge_events) { const [x, y] = cellXY(c.cell_id); heat += `<circle cx="${x}" cy="${y}" r="${0.8 + 2.2 * c.merge_events / mx}" fill="var(--red)" opacity="${0.25 + 0.5 * c.merge_events / mx}"/>`; }
+  }
+  for (const e of R.edges.values()) {
+    const A = R.nodes.get(e.a), B = R.nodes.get(e.b), [ax, ay] = PN(e.a), [bx, by] = PN(e.b);
+    const stair = A.floor !== B.floor, corr = A.type === 'corridor' && B.type === 'corridor';
+    s += `<line x1="${ax}" y1="${ay}" x2="${bx}" y2="${by}" stroke="${stair ? 'var(--amber)' : 'var(--corr)'}" stroke-width="${corr ? 3.2 : stair ? 1.6 : 1.8}" stroke-linecap="round" ${stair ? 'stroke-dasharray="1.6 1.2"' : ''}/>`;
+    if ($('showCells').checked) for (let k = 1; k < e.n; k++) { const r = k / e.n, x = ax + (bx - ax) * r, y = ay + (by - ay) * r, dx = by - ay, dy = -(bx - ax), L = Math.hypot(dx, dy) || 1; s += `<line x1="${x - dx / L * 1.3}" y1="${y - dy / L * 1.3}" x2="${x + dx / L * 1.3}" y2="${y + dy / L * 1.3}" stroke="var(--mute)" stroke-width=".25"/>`; }
+  }
+  s += heat;
+  for (const n of R.nodes.values()) {
+    const [x, y] = PN(n.id);
+    if (n.type === 'corridor') { s += `<circle cx="${x}" cy="${y}" r=".9" fill="var(--bg)" stroke="var(--corr)" stroke-width=".6"/>`; continue; }
+    if (n.type === 'stairs' && ![...R.edges.values()].some(e => e.a === n.id || e.b === n.id)) { s += `<rect x="${x - 2}" y="${y - 2}" width="4" height="4" rx=".6" fill="var(--corr)"/><text x="${x}" y="${y + 5.6}" font-size="2.4" font-weight="800" text-anchor="middle" fill="var(--red)">${lang === 'ja' ? '通行止め' : '막힘'}</text>`; continue; }
+    if (n.type === 'stairs') { s += `<rect x="${x - 2}" y="${y - 2}" width="4" height="4" rx=".6" fill="var(--amber)"/><text x="${x}" y="${y + 5.6}" font-size="2.4" text-anchor="middle" fill="var(--mute)">${lang === 'ja' ? '階段' : '계단'}</text>`; continue; }
+    const sp = n.type !== 'classroom', w = sp ? 11 : 8;
+    s += `<rect x="${x - w / 2}" y="${y - 2.6}" width="${w}" height="5.2" rx="1" fill="var(--bg)" stroke="var(--ink)" stroke-width="${sp ? .7 : .4}"/>`;
+    s += `<text x="${x}" y="${y + 1}" font-size="${sp ? 2.7 : 2.6}" font-weight="${sp ? 800 : 600}" text-anchor="middle" fill="var(--ink)">${escH(sp ? nodeLabel(n) : nodeLabel(n).split(' ')[0])}</text>`;
+  }
+  svg.innerHTML = s + '<g id="live"></g>';
+}
+
+function drawFrame() {
+  if (!R) return;
+  const g = $('live'); if (!g) return;
+  let s = '';
+  for (const cid of R.candAt[step] || []) { const [x, y] = cellXY(cid); s += `<circle cx="${x}" cy="${y}" r="4.2" fill="none" stroke="var(--red)" stroke-width="1"/><circle cx="${x}" cy="${y}" r="2.2" fill="var(--red)" opacity=".35"/>`; }
+  const ci = new Map(R.groups.map((gr, i) => [gr.id, i]));
+  const sg = sel != null && R.groups.find(x => x.id === sel);
+  if (sg) s = `<polyline points="${sg.path.map(n => PN(n).join(',')).join(' ')}" fill="none" stroke="${COLORS[ci.get(sg.id) % COLORS.length]}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" opacity=".55"/>` + s;
+  const pts = (R.frames[step] || []).map(p => {
+    const [ux, uy] = PN(p.U), [vx, vy] = PN(p.V), i = ci.get(p.id);
+    return { id: p.id, i, x: ux + (vx - ux) * p.r, y: uy + (vy - uy) * p.r, rad: 1.1 + Math.sqrt(R.groups[i].size) * 0.22 };
+  });
+  for (const q of pts) s += `<circle cx="${q.x}" cy="${q.y}" r="${q.rad}" fill="${COLORS[q.i % COLORS.length]}" stroke="var(--bg)" stroke-width=".5"/>`;
+  const used = new Set();
+  for (const q of pts) {
+    if (used.has(q)) continue;
+    const near = pts.filter(o => !used.has(o) && Math.hypot(o.x - q.x, o.y - q.y) < 3.5);
+    near.forEach(o => used.add(o));
+    const top = Math.min(...near.map(o => o.y - o.rad));
+    s += `<text x="${q.x}" y="${top - .6}" font-size="2.2" font-weight="800" text-anchor="middle" fill="var(--ink)" stroke="var(--bg)" stroke-width=".5" paint-order="stroke">${escH(near.map(o => o.id).join('·'))}</text>`;
+  }
+  g.innerHTML = s;
+  const tm = step * R.dt;
+  $('clock').innerHTML = `${escH(SchoolSim.fmt(tm))}<small>s / ${escH(SchoolSim.fmt(R.S * R.dt))}s</small>`;
+  $('tl').value = step;
+  $('sMove').textContent = (R.frames[step] || []).length;
+  $('sMerge').textContent = (R.candAt[step] || new Set()).size;
+  const cands = [...(R.candAt[step] || [])];
+  const seen = new Map();
+  for (const c of cands) { const p = place(c), ids = new Set(); const W = Math.floor(R.cfg.merge_time_tolerance_seconds / R.dt + 1e-9);
+    for (let s2 = Math.max(0, step - W); s2 <= step; s2++) for (const f of R.frames[s2]) if (f.cell === c) ids.add(f.id);
+    if (!seen.has(p)) seen.set(p, new Set()); ids.forEach(i => seen.get(p).add(i)); }
+  const sz = new Map(R.groups.map(g => [g.id, g.size]));
+  $('now').innerHTML = seen.size ? [...seen].map(([p, ids]) => `<li><b>${escH(p)}</b> — ${escH([...ids].join(', '))} (${[...ids].reduce((a, i) => a + sz.get(i), 0)}${escH(t('people'))})</li>`).join('') : `<li style="background:none;padding:0">${escH(t('nowNone'))}</li>`;
+  document.querySelectorAll('#glist li').forEach(li => {
+    const gr = R.groups[+li.dataset.i], st = li.querySelector('.st');
+    const k = tm < gr.dep ? 'waiting' : tm >= gr.dep + gr.total / gr.speed ? 'arrived' : 'moving';
+    st.textContent = t(k); st.className = 'st' + (k === 'moving' ? ' mv' : '');
+  });
+}
+
+function renderSide() {
+  if (!R) return;
+  $('glist').innerHTML = R.groups.map((g, i) => {
+    const o = R.nodes.get(g.origin), d = R.nodes.get(g.dest);
+    return `<li data-i="${i}" tabindex="0" role="button" aria-pressed="${sel === g.id}" style="cursor:pointer;${sel === g.id ? 'background:var(--panel);' : ''}"><i style="background:${COLORS[i % COLORS.length]}"></i><b>${escH(g.id)}</b><span>${escH(nodeLabel(o))} → ${escH(nodeLabel(d))} <em>${escH(g.size)}${escH(t('people'))} · ${escH(SchoolSim.fmt(g.dep))}s</em></span><span class="st"></span></li>`;
+  }).join('');
+}
+
+/* ---------- settings ---------- */
+function buildForm() {
+  const C = t('c');
+  $('cfgForm').innerHTML = Object.keys(C).map(k => {
+    const [lab, hint] = C[k];
+    const inp = k === 'path_tie_rule'
+      ? `<select id="cf-${k}">${['fixed', 'random'].map(v => `<option value="${v}" ${cfg[k] === v ? 'selected' : ''}>${escH(t('tie')[v])}</option>`).join('')}</select>`
+      : `<input id="cf-${k}" type="number" step="any" min="0" inputmode="decimal" value="${escH(cfg[k])}">`;
+    return `<label>${escH(lab)} <small>${escH(k)}${hint ? ' · ' + escH(hint) : ''}</small>${inp}</label>`;
+  }).join('');
+}
+function readForm() {
+  const o = {};
+  for (const k of Object.keys(DEF_CFG)) { const el = $('cf-' + k); if (!el) continue; o[k] = k === 'path_tie_rule' ? el.value : Number(el.value); }
+  return o;
+}
+
+/* ---------- run ---------- */
+function run() {
+  try {
+    const [d, c] = mode === 'easy' ? easyInput(easy) : [data, cfg];
+    R = SchoolSim.simulate(d.nodes, d.edges, d.groups, c);
+  } catch (e) { $('warn').textContent = String(e.message || e); return false; }
+  if (sel && !R.groups.some(g => g.id === sel)) sel = null;
+  $('warn').textContent = R.warnings.join('\n');
+  geom(); step = 0; $('tl').max = R.S;
+  drawStatic(); renderSide(); renderOut(); drawFrame(); renderCmp();
+  return true;
+}
+
+/* ---------- easy mode ---------- */
+const sideOf = n => stripF(n.label || n.node_id);
+function stairSides() {
+  const m = new Map();
+  for (const n of data.nodes) if (n.node_type === 'stairs') { const k = sideOf(n); if (!m.has(k)) m.set(k, stripF(n.label_ja || n.label || n.node_id)); }
+  return m;
+}
+function easyInput(e) {
+  const f = { slow: 0.75, normal: 1, fast: 1.25 }[e.speed];
+  const c = Object.assign({}, DEF_CFG, { default_speed: DEF_CFG.default_speed * f, merge_time_tolerance_seconds: { t0: 0, t2: 2, t5: 5 }[e.tol] });
+  const groups = data.groups.map((g, i) => Object.assign({}, g, {
+    speed: g.speed !== '' && Number(g.speed) > 0 ? String(Number(g.speed) * f) : '',
+    departure_time: e.dep === 'same' ? '0' : e.dep === 'spread' ? String(i * 20) : g.departure_time }));
+  let edges = data.edges;
+  if (e.stair !== 'all') {
+    const closed = new Set(data.nodes.filter(n => n.node_type === 'stairs' && sideOf(n) !== e.stair).map(n => n.node_id));
+    edges = data.edges.filter(x => !closed.has(x.from_node) && !closed.has(x.to_node));
+  }
+  const tl = Math.max(DEF_CFG.simulation_duration, ...groups.map(g => Number(g.departure_time) || 0).map(v => v + 150));
+  c.simulation_duration = tl;
+  return [{ nodes: data.nodes, edges, groups }, c];
+}
+const encounters = r => { const save = R; R = r; const n = byPlace().reduce((a, o) => a + o.n, 0); R = save; return n; };
+function buildQs() {
+  const Q = t('q'), sides = stairSides();
+  const opts = { speed: Object.entries(Q.speed[1]), dep: Object.entries(Q.dep[1]), tol: Object.entries(Q.tol[1]),
+    stair: [['all', Q.stair[1].all], ...(sides.size > 1 ? [...sides].map(([k, ja]) => [k, t('only')(lang === 'ja' ? ja : k)]) : [])] };
+  $('qs').innerHTML = ['speed', 'dep', 'stair', 'tol'].map(k => `<div class="q"><b>${escH(Q[k][0])}</b><div class="opts" role="group">${
+    opts[k].map(([v, lab]) => `<button data-q="${k}" data-v="${escH(v)}" aria-pressed="${easy[k] === v}">${escH(lab)}</button>`).join('')}</div><small>${escH(Q[k][2])}</small></div>`).join('');
+}
+function renderCmp() {
+  if (mode !== 'easy' || !R) { $('cmp').textContent = ''; return; }
+  if (baseN == null) { const [d, c] = easyInput(EASY0); baseN = encounters(SchoolSim.simulate(d.nodes, d.edges, d.groups, c)); }
+  const n = encounters(R), bad = R.warnings.filter(w => /no path/.test(w)).map(w => w.split(':')[0]);
+  $('cmp').innerHTML = (n === baseN ? escH(t('cmpSame')(n)) : `<span class="${n > baseN ? 'up' : 'down'}">${escH(t('cmpDiff')(baseN, n))}</span>`) +
+    (bad.length ? `<br><span class="up">${escH(t('noPath') + bad.join(', '))}</span>` : '');
+}
+$('qs').addEventListener('click', e => {
+  const b = e.target.closest('button[data-q]'); if (!b) return;
+  easy[b.dataset.q] = b.dataset.v; setPlay(false); buildQs(); run();
+});
+$('easyReset').addEventListener('click', () => { easy = Object.assign({}, EASY0); setPlay(false); buildQs(); run(); });
+function setMode(m) {
+  mode = m; try { localStorage.setItem('sms-mode', m); } catch (e) {}
+  document.body.classList.toggle('easy', m === 'easy');
+  $('mEasy').setAttribute('aria-pressed', m === 'easy'); $('mPro').setAttribute('aria-pressed', m === 'pro');
+  $('playground').hidden = m !== 'easy';
+  if (m === 'easy' && ['set', 'data'].includes(curTab)) showTab('out');
+  setPlay(false); run();
+}
+$('mEasy').addEventListener('click', () => setMode('easy'));
+$('mPro').addEventListener('click', () => setMode('pro'));
+const pick = li => { const id = R.groups[+li.dataset.i].id; sel = sel === id ? null : id; renderSide(); drawFrame(); };
+$('glist').addEventListener('click', e => { const li = e.target.closest('li'); if (li) pick(li); });
+$('glist').addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.closest('li')) { e.preventDefault(); pick(e.target.closest('li')); } });
+
+/* ---------- outputs ---------- */
+const OUTS = [['o_pos', 'positions'], ['o_merge', 'merges'], ['o_cell', 'cellSummary'], ['o_group', 'groupSummary'], ['o_cells', 'cellRows']];
+let dl = null;
+function renderOut() {
+  if (!R) return;
+  $('outs').innerHTML = OUTS.map(([k, key], i) => `<div><b>${escH(t(k)[0])}</b><span>${escH(t(k)[1])} · ${R[key].length}${escH(t('rows'))}</span>
+    <div class="row">${dl ? `<button class="btn" data-dl="${i}">${escH(t('download'))}</button>` : ''}<button class="btn" data-cp="${i}">${escH(t('copy'))}</button><span class="ok" id="om${i}"></span></div></div>`).join('');
+  const th = t('th');
+  $('mergeTable').innerHTML = `<table><thead><tr><th>${th.place}</th><th>${th.time}</th><th>${th.groups}</th><th>${th.ppl}</th><th>${th.cell}</th></tr></thead><tbody>` +
+    R.merges.map(m => `<tr><td><b>${escH(place(m.cell_id))}</b></td><td class="n">${escH(m.time)}${m.time_end !== m.time ? '–' + escH(m.time_end) : ''}s</td><td>${escH(m.group_ids.replace(/;/g, ', '))}</td><td class="n">${escH(m.total_people)}${escH(t('people'))}</td><td class="idc">${escH(m.cell_id)}</td></tr>`).join('') + '</tbody></table>';
+  const bp = byPlace();
+  $('cellTable').innerHTML = `<table><thead><tr><th>${th.place}</th><th>${th.ev}</th><th>${th.allg}</th><th>${th.maxp}</th></tr></thead><tbody>` +
+    bp.map(o => `<tr><td><b>${escH(o.place)}</b></td><td class="n">${o.n}</td><td>${escH([...o.groups].join(', '))}</td><td class="n">${o.maxp}${escH(t('people'))}</td></tr>`).join('') + '</tbody></table>';
+  $('sTotal').textContent = bp.reduce((a, o) => a + o.n, 0);
+  const k = bp[0];
+  $('keyPlace').textContent = k ? k.place : t('keyNone');
+  $('keyDetail').textContent = k ? t('keyDetail')(k.n, k.groups.size, k.maxp) : '';
+}
+const csvOf = i => { const [k, key] = OUTS[i]; return [t(k)[0], SchoolSim.toCSV(R[key], SchoolSim.COLS[key])]; };
+$('outs').addEventListener('click', async ev => {
+  const b = ev.target.closest('button'); if (!b) return;
+  const i = +(b.dataset.dl ?? b.dataset.cp), [name, text] = csvOf(i), msg = $('om' + i);
+  if (b.dataset.cp != null) {
+    try { await navigator.clipboard.writeText(text); msg.textContent = t('copied'); } catch (e) { msg.textContent = '✕'; }
+  } else {
+    try { await dl.save({ filename: name, data: '﻿' + text }); } catch (e) { msg.textContent = t('dlFail'); }
+  }
+});
+
+/* ---------- playback ---------- */
+function loop(ts) {
+  if (!playing) return;
+  const sp = +$('spd').value, el = last ? (ts - last) / 1000 : 0; last = ts; acc += el * sp;
+  const adv = Math.floor(acc / R.dt);
+  if (adv > 0) { acc -= adv * R.dt; step = Math.min(R.S, step + adv); drawFrame(); }
+  if (step >= R.S) { setPlay(false); return; }
+  requestAnimationFrame(loop);
+}
+function setPlay(p) {
+  playing = p; $('pp').textContent = p ? t('pause') : t('play');
+  if (p) { if (step >= R.S) step = 0; last = 0; acc = 0; requestAnimationFrame(loop); }
+}
+$('pp').addEventListener('click', () => setPlay(!playing));
+$('rs').addEventListener('click', () => { setPlay(false); step = 0; drawFrame(); });
+$('tl').addEventListener('input', e => { step = +e.target.value; drawFrame(); });
+$('heat').addEventListener('change', () => { drawStatic(); drawFrame(); });
+$('showCells').addEventListener('change', () => { drawStatic(); drawFrame(); });
+$('lk').addEventListener('click', () => setLang('ko'));
+$('lj').addEventListener('click', () => setLang('ja'));
+
+/* ---------- tabs ---------- */
+const TABS = ['set', 'data', 'out', 'doc'];
+let curTab = 'set';
+function showTab(id) {
+  curTab = id;
+  TABS.forEach(k => { $('t-' + k).setAttribute('aria-selected', k === id); $('p-' + k).hidden = k !== id; });
+}
+TABS.forEach(k => $('t-' + k).addEventListener('click', () => showTab(k)));
+
+$('run').addEventListener('click', () => { setPlay(false); cfg = readForm(); if (run()) { $('runMsg').textContent = t('ran'); setTimeout(() => $('runMsg').textContent = '', 2500); } });
+$('cfgReset').addEventListener('click', () => { cfg = Object.assign({}, DEF_CFG); buildForm(); setPlay(false); run(); });
+
+/* ---------- data ---------- */
+function fillData() { $('dNodes').value = SAMPLE.raw.nodes; $('dEdges').value = SAMPLE.raw.edges; $('dGroups').value = SAMPLE.raw.groups; }
+document.querySelectorAll('input[type=file]').forEach(inp => inp.addEventListener('change', async () => {
+  const f = inp.files[0]; if (f) $(inp.dataset.for).value = await f.text();
+}));
+$('apply').addEventListener('click', () => {
+  setPlay(false);
+  baseN = null; easy = Object.assign({}, EASY0);
+  data = { nodes: SchoolSim.parseCSV($('dNodes').value), edges: SchoolSim.parseCSV($('dEdges').value), groups: SchoolSim.parseCSV($('dGroups').value) };
+  if (run() && !R.warnings.length) $('warn').textContent = '';
+  if (R && !R.warnings.length) { $('warn').className = 'ok'; $('warn').textContent = t('applied'); } else $('warn').className = 'warn';
+});
+$('sample').addEventListener('click', () => { baseN = null; fillData(); data = { nodes: SAMPLE.nodes, edges: SAMPLE.edges, groups: SAMPLE.groups }; setPlay(false); run(); });
+
+fillData();
+document.body.classList.toggle('easy', mode === 'easy');
+$('mEasy').setAttribute('aria-pressed', mode === 'easy'); $('mPro').setAttribute('aria-pressed', mode === 'pro');
+$('playground').hidden = mode !== 'easy';
+if (mode === 'easy') showTab('out');
+run();
+setLang(lang);
+
+if (typeof claude !== 'undefined' && claude.use) claude.use('downloads').then(d => { if (d) { dl = d; renderOut(); } }).catch(() => {});
+}
+</script>
+</body>
+</html>

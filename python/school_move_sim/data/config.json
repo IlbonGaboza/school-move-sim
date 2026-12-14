@@ -1,0 +1,9 @@
+{
+  "simulation_step_seconds": 1,
+  "cell_size": 2.0,
+  "merge_time_tolerance_seconds": 2,
+  "default_speed": 1.2,
+  "simulation_duration": 180,
+  "path_tie_rule": "fixed",
+  "random_seed": 42
+}
