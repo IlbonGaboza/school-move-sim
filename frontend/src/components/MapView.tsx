@@ -22,7 +22,7 @@ function labels(items: { id: string; p?: [number, number]; rad: number }[]) {
 export function MapView() {
   const t = useT();
   const L = useLayout();
-  const { result: r, time, focus, selectedGroup, lang, holdUntil } = useStore();
+  const { result: r, time, focus, selectedGroup, lang, holdUntil, spot } = useStore();
   const encs = encountersOf(r);
   const focusEnc = encs.find(e => e.encounter_id === focus) || null;
 
@@ -112,6 +112,8 @@ export function MapView() {
             style={{ stroke: colors[sel] }} />
         )}
         {fx && <circle cx={fx[0]} cy={fx[1]} r={4.2} className="focus-ring" />}
+        {spot && (() => { const p = spot.cell ? cellXY(r, L, spot.cell) : spot.node ? L.PN(spot.node) : null; return p ? (
+          <g key={spot.at} className="spot2d"><circle cx={p[0]} cy={p[1]} r={7.5} className="spot-glow" /><circle cx={p[0]} cy={p[1]} r={4.2} className="spot-ring" /><circle cx={p[0]} cy={p[1]} r={4.2} className="spot-ripple" /></g>) : null; })()}
         {r.groups.map((g, i) => {
           const p = pos.get(i); if (!p) return null;
           const rad = 1.1 + Math.sqrt(g.size) * 0.22, dim = sel >= 0 && sel !== i;

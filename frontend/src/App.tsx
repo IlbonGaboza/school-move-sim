@@ -3,6 +3,7 @@ import { useStore } from './store';
 import { useT } from './hooks';
 import { Footer, Header } from './components/Header';
 import { Insights } from './components/Insights';
+import { OptionPanel } from './components/Options';
 import { Clock } from './components/Icons';
 import { fmtTime } from './lib/geometry';
 import { MapView } from './components/MapView';
@@ -36,15 +37,13 @@ function PlayPage({ shown, can3d }: { shown: '2d' | '3d'; can3d: boolean }) {
           <span><i className="lg-dot" />{t.legendGroup}</span>
           <span><i className="lg-heat" />{t.legendMeet}</span>
           <span><i className="lg-stair" />{t.legendStair}</span>
-          <span className="legend-note">{t.sample}</span>
+          <span className="legend-note">{t.sampleShort}</span>
         </div>
       </div>
       <aside className="play-side">
-        <div className="question">
-          <h2>{t.question}</h2>
-          <p>{t.questionSub}</p>
-        </div>
+        <h2 className="question">{t.question}</h2>
         <Insights />
+        {mode === 'easy' && <OptionPanel />}
         {mode === 'research' && <GroupList />}
         <button className={`btn next${finished ? ' pri' : ''}`} onClick={() => setPage('report')}>{t.toReport} →</button>
       </aside>

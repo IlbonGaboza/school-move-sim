@@ -27,6 +27,8 @@ from io_csv import COLS, FILES, load_dir, load_floors  # noqa: E402
 from validation import has_errors, validate  # noqa: E402
 
 DATA_DIR = ENGINE_DIR / "data"
+# 웹 화면 기본 예시: 본관 + 특별동 + 연결 복도가 있는 가상 학교 (엔진 회귀 테스트는 DATA_DIR 의 단순 학교)
+SAMPLE_DIR = ENGINE_DIR / os.environ.get("SMS_SAMPLE", "data_campus")
 LIMITS = {"nodes": 5000, "edges": 10000, "groups": 1000, "steps": 7200}
 
 app = FastAPI(title="School Movement Simulator API", version=MODEL_VERSION)
@@ -48,9 +50,9 @@ class RunRequest(BaseModel):
 
 
 def _sample():
-    nodes, edges, groups = load_dir(DATA_DIR)
-    cfg = json.loads((DATA_DIR / "config.json").read_text(encoding="utf-8"))
-    return {"nodes": nodes, "edges": edges, "groups": groups, "floors": load_floors(DATA_DIR) or [], "config": cfg}
+    nodes, edges, groups = load_dir(SAMPLE_DIR)
+    cfg = json.loads((SAMPLE_DIR / "config.json").read_text(encoding="utf-8"))
+    return {"nodes": nodes, "edges": edges, "groups": groups, "floors": load_floors(SAMPLE_DIR) or [], "config": cfg}
 
 
 def _str_rows(rows):

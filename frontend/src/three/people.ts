@@ -1,5 +1,6 @@
 // 학생: 교복 입은 사람 모양 (머리·머리카락·셔츠·바지·팔·다리·신발·가방). 부위마다 InstancedMesh 하나씩.
-// 한 반은 3열 줄로 걷는다: 뒤쪽 학생은 같은 경로를 조금 늦게 따라온다 (반 위치는 엔진 결과 그대로).
+// 한 반은 복도 폭 안에서 흩어져 줄줄이 걷는다: 학생마다 앞사람과의 간격·좌우 위치가 달라서 덩어리로 뭉치지 않는다
+// (뒤쪽 학생은 같은 경로를 조금 늦게 따라온다. 반 위치는 엔진 결과 그대로).
 // 출발 전에는 자기 교실 안에, 도착 후에는 도착한 교실 안에 서 있다. 가방 색 = 반 색.
 import * as THREE from 'three';
 import type { SimResult } from '../types';
@@ -32,7 +33,7 @@ export class Crowd {
   private total: number;
   private start: number[] = [];
   private slots: { origin: number[]; dest: number[] } = { origin: [], dest: [] };
-  private phase: Float32Array;
+  private phase: Float32Array; private follow: Float32Array; private side: Float32Array;
   private byGroup: ([string, string, number] | undefined)[][];
   private M = new THREE.Matrix4(); private B = new THREE.Matrix4(); private L = new THREE.Matrix4(); private Z = new THREE.Matrix4().makeScale(0, 0, 0);
   private q = new THREE.Quaternion(); private up = new THREE.Vector3(0, 1, 0); private e = new THREE.Euler();
@@ -53,11 +54,14 @@ export class Crowd {
 
     // 사람마다 피부·머리색 조금씩, 가방은 반 색
     const rnd = (() => { let s = 3; return () => ((s = (s * 16807) % 2147483647) / 2147483647); })();
-    this.phase = new Float32Array(this.total);
+    this.phase = new Float32Array(this.total); this.follow = new Float32Array(this.total); this.side = new Float32Array(this.total);
     let k = 0;
     r.groups.forEach((g, gi) => {
       this.start[gi] = k;
+      let back = 0;
       for (let j = 0; j < g.size; j++, k++) {
+        this.follow[k] = back; back += 0.5 + rnd() * 0.75;           // 앞사람과 0.5~1.25m (옆사람과 나란히 걷는 경우 포함)
+        this.side[k] = (rnd() * 2 - 1) * (0.55 + rnd() * 0.45);        // 복도 폭 안 좌우 자리
         const skin = new THREE.Color(C.skin[Math.floor(rnd() * C.skin.length)]), hair = new THREE.Color(C.hair[Math.floor(rnd() * C.hair.length)]);
         for (const n of ['head', 'neck', 'handL', 'handR']) this.meshes[n].setColorAt(k, skin);
         this.meshes.hair.setColorAt(k, hair);
@@ -130,15 +134,15 @@ export class Crowd {
     this.r.groups.forEach((g, gi) => {
       const pace = g.length > 0 && g.arrival > g.dep ? g.length / (g.arrival - g.dep) : 1.2;
       for (let j = 0; j < g.size; j++) {
-        const idx = this.start[gi] + j, row = Math.floor(j / 3), col = (j % 3) - 1;
-        const tt = t - (row * 0.8) / Math.max(0.3, pace);
+        const idx = this.start[gi] + j;
+        const tt = t - this.follow[idx] / Math.max(0.3, pace);
         let base: P3, yaw: number, moving = false;
         if (tt < g.dep) { const s = this.seat(g.origin, this.slots.origin[gi] + j); base = s.p; yaw = s.yaw; }
         else {
           const q = this.pos(gi, tt);
           if (!q) { const s = this.seat(g.dest, this.slots.dest[gi] + j); base = s.p; yaw = s.yaw; }
           else {
-            const lat = (q.stair ? 0.32 : 0.55) * col, [dx, dz] = q.dir;
+            const lat = this.side[idx] * (q.stair ? 0.45 : 1.05) + Math.sin(t * 0.6 + this.phase[idx]) * 0.12, [dx, dz] = q.dir;
             base = [q.p[0] - dz * lat, q.p[1], q.p[2] + dx * lat]; yaw = Math.atan2(dx, dz); moving = true;
           }
         }
