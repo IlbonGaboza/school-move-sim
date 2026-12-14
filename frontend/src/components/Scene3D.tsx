@@ -35,6 +35,16 @@ function labelSprite(text: string, scale = 1, warn = false) {
   return s;
 }
 
+function glowTexture(vertical = false) {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d')!;
+  const grd = vertical ? g.createLinearGradient(0, 128, 0, 0) : g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  grd.addColorStop(0, 'rgba(120,200,255,1)'); grd.addColorStop(vertical ? 1 : 0.35, vertical ? 'rgba(80,170,255,0)' : 'rgba(70,160,255,.55)');
+  if (!vertical) grd.addColorStop(1, 'rgba(40,120,255,0)');
+  g.fillStyle = grd; g.fillRect(0, 0, 128, 128);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+
 interface Ctl { setMode(m: ViewMode): void; setAnalysis(on: boolean): void }
 
 export function Scene3D() {
@@ -43,6 +53,8 @@ export function Scene3D() {
   const result = useStore(s => s.result), lang = useStore(s => s.lang);
   const [mode, setMode] = useState<ViewMode>('cut');
   const [analysis, setAnalysis] = useState(false);
+  const toFloor = useRef<(f: number) => void>(() => {});
+  toFloor.current = (f: number) => setMode(f);
   const floors = result ? [...new Set(result.building.nodes.map(n => n.floor))].sort((a, b) => b - a) : [];
 
   useEffect(() => {
@@ -168,6 +180,24 @@ export function Scene3D() {
     const ring = new THREE.Mesh(new THREE.RingGeometry(1.9, 2.3, 48), new THREE.MeshBasicMaterial({ color: 0xff3b30, transparent: true, depthWrite: false, depthTest: false }));
     ring.rotation.x = -Math.PI / 2; ring.visible = false; ring.renderOrder = 11; scene.add(ring);
 
+    // 파란 LED 표시: 답 카드를 누른 장소 (바닥 고리 + 빛 기둥 + 파란 조명)
+    const led = new THREE.Group(); led.visible = false; scene.add(led);
+    const add = { transparent: true, depthWrite: false, depthTest: false } as const;
+    const ledRing = new THREE.Mesh(new THREE.TorusGeometry(2.6, 0.22, 12, 64), new THREE.MeshBasicMaterial({ color: 0x1e8bff, ...add }));
+    ledRing.rotation.x = -Math.PI / 2; ledRing.position.y = 0.15; ledRing.renderOrder = 12;
+    const ledGlow = new THREE.Mesh(new THREE.PlaneGeometry(9, 9), new THREE.MeshBasicMaterial({ map: glowTexture(), color: 0x2f8fff, ...add }));
+    ledGlow.rotation.x = -Math.PI / 2; ledGlow.position.y = 0.12; ledGlow.renderOrder = 12;
+    const ledBeam = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 2.4, 9, 32, 1, true), new THREE.MeshBasicMaterial({ map: glowTexture(true), color: 0x3d9bff, side: THREE.DoubleSide, ...add, opacity: 0.55 }));
+    ledBeam.position.y = 4.5; ledBeam.renderOrder = 12;
+    const ledLight = new THREE.PointLight(0x4aa8ff, 30, 16, 1.6); ledLight.position.y = 1.5;
+    led.add(ledRing, ledGlow, ledBeam, ledLight);
+    let spotAt = -1, spotPos = new THREE.Vector3();
+    const spotWhere = (sp: { cell?: string; node?: string }) => {
+      if (sp.cell) return { p: cellP(sp.cell), floor: (() => { const c = r.building.cells[sp.cell!]; const e = c && r.building.edges.find(x => x.id === c[0]); return e ? Math.min(...[e.a, e.b].map(id => r.building.nodes.find(n => n.id === id)!.floor)) : plan.floors[0]; })() };
+      const n = r.building.nodes.find(x => x.id === sp.node)!, R = plan.rooms.get(sp.node!);
+      return { p: R ? new THREE.Vector3(R.center.x, plan.floorY(n.floor) + 0.06, R.center.z) : new THREE.Vector3(n.x, plan.floorY(n.floor), -n.y), floor: n.floor };
+    };
+
     // 고른 반의 경로 (연구자 보기)
     let route: THREE.Mesh | null = null, lastSel: string | null = null;
     const L2 = makeLayout(r);
@@ -202,13 +232,29 @@ export function Scene3D() {
         m.scale.setScalar((analysisOn ? 1.25 : 0.9) + 0.6 * rel);
       }
 
+      // 파란 LED: 새로 누르면 그 층 보기로 바꾸고 카메라를 그 장소로. 12초 뒤 꺼짐
+      const sp = s.spot;
+      if (sp && sp.at !== spotAt) {
+        spotAt = sp.at; const w = spotWhere(sp); spotPos.copy(w.p);
+        led.position.copy(spotPos); toFloor.current(w.floor); lastTouch = -1e9;
+      }
+      const spotOn = !!sp && now - sp.at < 12000;
+      led.visible = spotOn;
+      if (spotOn) {
+        const k = reduce ? 1 : 0.65 + 0.35 * Math.sin(now / 180);
+        (ledRing.material as THREE.MeshBasicMaterial).opacity = k; (ledGlow.material as THREE.MeshBasicMaterial).opacity = 0.5 + 0.4 * k;
+        (ledBeam.material as THREE.MeshBasicMaterial).opacity = 0.35 + 0.35 * k; ledLight.intensity = 18 + 22 * k;
+        ledRing.scale.setScalar(reduce ? 1 : 1 + 0.08 * Math.sin(now / 240));
+      }
+
       // 만남 순간: 고리, 카메라는 그 장소로 살짝 다가감 (사용자가 조작한 지 8초 안이면 따라가지 않음)
       const fe = s.focus ? encs.find(e => e.encounter_id === s.focus) : undefined;
       const holding = !!fe && s.holdUntil > 0;
       if (fe) { ring.visible = true; ring.position.copy(cellP(fe.cell_id)).add(new THREE.Vector3(0, 0.1, 0)); ring.scale.setScalar(reduce ? 1 : 1 + 0.12 * Math.sin(now / 150)); }
       else ring.visible = false;
       if (now - lastTouch > 8000) {
-        if (holding) { goalT.copy(cellP(fe!.cell_id)); goalP.copy(goalT).add(home.off.clone().multiplyScalar(0.42)); }
+        if (spotOn) { goalT.copy(spotPos); goalP.copy(goalT).add(home.off.clone().multiplyScalar(0.38)); }
+        else if (holding) { goalT.copy(cellP(fe!.cell_id)); goalP.copy(goalT).add(home.off.clone().multiplyScalar(0.42)); }
         else { goalT.copy(home.target); goalP.copy(home.target).add(home.off); }
         const a = reduce ? 1 : flying < 1 ? 0.07 : 0.04; flying = Math.min(1, flying + 0.01);
         controls.target.lerp(goalT, a); camera.position.lerp(goalP, a);
@@ -257,7 +303,7 @@ export function Scene3D() {
         <span className="vm-sep" />
         <button className="vm-ana" aria-pressed={analysis} onClick={() => setAnalysis(a => !a)} title={t.vAnalysisHint}>{t.vAnalysis}</button>
       </div>
-      <p className="hint3d">{t.hint3d}</p>
+      <p className="hint3d">{t.hintShort}</p>
     </div>
   );
 }

@@ -69,7 +69,7 @@ export function Report() {
 
   return (
     <section className="report page-in">
-      <div className="sec-head"><h2 className="big">{t.repTitle}</h2><p className="muted">{t.repSub}</p></div>
+      <div className="sec-head"><h2 className="big">{t.repTitle}</h2></div>
       <div className="rep-grid">
         <div className="card rep-map">
           <div className="rep-bar">
@@ -136,10 +136,10 @@ export function Report() {
             </div>
             <div className="vaxis"><span>0{t.sec}</span><span>{Math.round(r.time.duration / 2)}{t.sec}</span><span>{Math.round(r.time.duration)}{t.sec}</span></div>
           </div>
-          <div className="assume">
-            <b>{t.assumeTitle}</b>
+          <details className="assume">
+            <summary>{t.assumeTitle}</summary>
             <ul>{t.assume.map(a => <li key={a}>{a}</li>)}</ul>
-          </div>
+          </details>
         </div>
         <div className="rep-side">
           <div className="card chart">

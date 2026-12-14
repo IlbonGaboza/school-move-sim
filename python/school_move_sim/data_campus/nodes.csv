@@ -1,0 +1,98 @@
+node_id,floor,node_type,label,label_ja,x,y
+C1-0,1,corridor,1F 본관 복도,1F 本館廊下,0,0
+C1-1,1,corridor,1F 본관 복도,1F 本館廊下,10,0
+C1-2,1,corridor,1F 본관 복도,1F 本館廊下,20,0
+C1-3,1,corridor,1F 본관 복도,1F 本館廊下,30,0
+C1-4,1,corridor,1F 본관 복도,1F 本館廊下,40,0
+C1-5,1,corridor,1F 본관 복도,1F 本館廊下,50,0
+C1-6,1,corridor,1F 본관 복도,1F 本館廊下,60,0
+C1-7,1,corridor,1F 본관 복도,1F 本館廊下,70,0
+C1-8,1,corridor,1F 본관 복도,1F 本館廊下,80,0
+R1-1,1,classroom,1-1 교실,1-1 教室,10,7
+R1-2,1,classroom,1-2 교실,1-2 教室,20,7
+R1-3,1,classroom,1-3 교실,1-3 教室,50,7
+R1-4,1,classroom,1-4 교실,1-4 教室,60,7
+R1-5,1,classroom,1-5 교실,1-5 教室,70,7
+STAFF,1,special,교무실,職員室,60,-7
+NURSE,1,special,보건실,保健室,10,-7
+WC1,1,special,1층 화장실,1階トイレ,80,7
+SA1,1,stairs,1F 서쪽 계단,1F 西階段,-4,0
+SC1,1,stairs,1F 중앙 계단,1F 中央階段,33,-4
+SB1,1,stairs,1F 동쪽 계단,1F 東階段,84,0
+C2-0,2,corridor,2F 본관 복도,2F 本館廊下,0,0
+C2-1,2,corridor,2F 본관 복도,2F 本館廊下,10,0
+C2-2,2,corridor,2F 본관 복도,2F 本館廊下,20,0
+C2-3,2,corridor,2F 본관 복도,2F 本館廊下,30,0
+C2-4,2,corridor,2F 본관 복도,2F 本館廊下,40,0
+C2-5,2,corridor,2F 본관 복도,2F 本館廊下,50,0
+C2-6,2,corridor,2F 본관 복도,2F 本館廊下,60,0
+C2-7,2,corridor,2F 본관 복도,2F 本館廊下,70,0
+C2-8,2,corridor,2F 본관 복도,2F 本館廊下,80,0
+R2-1,2,classroom,2-1 교실,2-1 教室,10,7
+R2-2,2,classroom,2-2 교실,2-2 教室,20,7
+R2-3,2,classroom,2-3 교실,2-3 教室,50,7
+R2-4,2,classroom,2-4 교실,2-4 教室,60,7
+R2-5,2,classroom,2-5 교실,2-5 教室,70,7
+LIB,2,special,도서실,図書室,60,-7
+CNSL,2,special,상담실,相談室,10,-7
+WC2,2,special,2층 화장실,2階トイレ,80,7
+SA2,2,stairs,2F 서쪽 계단,2F 西階段,-4,0
+SC2,2,stairs,2F 중앙 계단,2F 中央階段,33,-4
+SB2,2,stairs,2F 동쪽 계단,2F 東階段,84,0
+C3-0,3,corridor,3F 본관 복도,3F 本館廊下,0,0
+C3-1,3,corridor,3F 본관 복도,3F 本館廊下,10,0
+C3-2,3,corridor,3F 본관 복도,3F 本館廊下,20,0
+C3-3,3,corridor,3F 본관 복도,3F 本館廊下,30,0
+C3-4,3,corridor,3F 본관 복도,3F 本館廊下,40,0
+C3-5,3,corridor,3F 본관 복도,3F 本館廊下,50,0
+C3-6,3,corridor,3F 본관 복도,3F 本館廊下,60,0
+C3-7,3,corridor,3F 본관 복도,3F 本館廊下,70,0
+C3-8,3,corridor,3F 본관 복도,3F 本館廊下,80,0
+R3-1,3,classroom,3-1 교실,3-1 教室,10,7
+R3-2,3,classroom,3-2 교실,3-2 教室,20,7
+R3-3,3,classroom,3-3 교실,3-3 教室,50,7
+R3-4,3,classroom,3-4 교실,3-4 教室,60,7
+R3-5,3,classroom,3-5 교실,3-5 教室,70,7
+AV,3,special,시청각실,視聴覚室,60,-7
+PREP,3,special,준비실,準備室,10,-7
+WC3,3,special,3층 화장실,3階トイレ,80,7
+SA3,3,stairs,3F 서쪽 계단,3F 西階段,-4,0
+SC3,3,stairs,3F 중앙 계단,3F 中央階段,33,-4
+SB3,3,stairs,3F 동쪽 계단,3F 東階段,84,0
+D1-0,1,corridor,1F 특별동 복도,1F 特別棟廊下,10,34
+D1-1,1,corridor,1F 특별동 복도,1F 特別棟廊下,20,34
+D1-2,1,corridor,1F 특별동 복도,1F 特別棟廊下,30,34
+D1-3,1,corridor,1F 특별동 복도,1F 特別棟廊下,40,34
+D1-4,1,corridor,1F 특별동 복도,1F 特別棟廊下,50,34
+D1-5,1,corridor,1F 특별동 복도,1F 特別棟廊下,60,34
+LAB,1,special,과학실,理科室,20,42
+ART,1,special,미술실,美術室,40,42
+COOK,1,special,조리실,調理室,55,42
+TA1,1,stairs,1F 특별동 서쪽 계단,1F 特別棟西階段,6,34
+TB1,1,stairs,1F 특별동 동쪽 계단,1F 特別棟東階段,64,34
+D2-0,2,corridor,2F 특별동 복도,2F 特別棟廊下,10,34
+D2-1,2,corridor,2F 특별동 복도,2F 特別棟廊下,20,34
+D2-2,2,corridor,2F 특별동 복도,2F 特別棟廊下,30,34
+D2-3,2,corridor,2F 특별동 복도,2F 特別棟廊下,40,34
+D2-4,2,corridor,2F 특별동 복도,2F 特別棟廊下,50,34
+D2-5,2,corridor,2F 특별동 복도,2F 特別棟廊下,60,34
+PC,2,special,컴퓨터실,パソコン室,20,42
+LANG,2,special,어학실,語学室,40,42
+LAB2,2,special,생물실,生物室,55,42
+TA2,2,stairs,2F 특별동 서쪽 계단,2F 特別棟西階段,6,34
+TB2,2,stairs,2F 특별동 동쪽 계단,2F 特別棟東階段,64,34
+D3-0,3,corridor,3F 특별동 복도,3F 特別棟廊下,10,34
+D3-1,3,corridor,3F 특별동 복도,3F 特別棟廊下,20,34
+D3-2,3,corridor,3F 특별동 복도,3F 特別棟廊下,30,34
+D3-3,3,corridor,3F 특별동 복도,3F 特別棟廊下,40,34
+D3-4,3,corridor,3F 특별동 복도,3F 特別棟廊下,50,34
+D3-5,3,corridor,3F 특별동 복도,3F 特別棟廊下,60,34
+MUS,3,special,음악실,音楽室,25,42
+HALL,3,special,다목적실,多目的室,50,42
+TA3,3,stairs,3F 특별동 서쪽 계단,3F 特別棟西階段,6,34
+TB3,3,stairs,3F 특별동 동쪽 계단,3F 特別棟東階段,64,34
+J1-0,1,corridor,1F 연결 복도,1F 渡り廊下,30,12
+J1-1,1,corridor,1F 연결 복도,1F 渡り廊下,30,24
+J2-0,2,corridor,2F 연결 복도,2F 渡り廊下,30,12
+J2-1,2,corridor,2F 연결 복도,2F 渡り廊下,30,24
+GYM,1,special,체육관,体育館,80,-30

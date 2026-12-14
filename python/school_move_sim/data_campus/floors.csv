@@ -1,0 +1,4 @@
+floor_id,name_ko,name_ja,height_m,height_is_assumed
+1,1층,1階,0,1
+2,2층,2階,4,1
+3,3층,3階,8,1

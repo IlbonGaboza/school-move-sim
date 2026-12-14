@@ -8,7 +8,10 @@ export type Mode = 'easy' | 'research';
 export type View = '2d' | '3d';
 export type Page = 'play' | 'report' | 'exp' | 'research';
 export interface EasyChoice { speed: 'slow' | 'normal' | 'fast'; dep: 'plan' | 'same' | 'split'; stairs: string; meet: MergeMode }
-export const EASY0: EasyChoice = { speed: 'normal', dep: 'plan', stairs: 'all', meet: 'proximity' };
+// stairs: 막을 계단 하나 ('none' = 모두 사용)
+export const EASY0: EasyChoice = { speed: 'normal', dep: 'plan', stairs: 'none', meet: 'proximity' };
+/** 답 카드를 누르면 그 장소를 3D·2D 에서 파란 불빛으로 표시한다 */
+export interface Spot { cell?: string; node?: string; at: number }
 
 const HOLD_MS = 1800;   // 만남 순간에 멈춰 있는 시간
 const load = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
@@ -19,7 +22,7 @@ function easyRequest(c: EasyChoice, stairs: { key: string }[]) {
     speed_factor: { slow: 0.75, normal: 1, fast: 1.25 }[c.speed],
     departure: c.dep,
     ...(c.dep === 'split' ? { split: { early: 0.4, middle: 0.4, late: 0.2 }, break_seconds: 600 } : {}),
-    closed_stairs: c.stairs === 'all' ? [] : stairs.map(s => s.key).filter(k => k !== c.stairs),
+    closed_stairs: c.stairs === 'none' || !stairs.some(s => s.key === c.stairs) ? [] : [c.stairs],
   };
   return { scenario, config: { merge_mode: c.meet, merge_time_tolerance_seconds: 2 } };
 }
@@ -27,6 +30,7 @@ function easyRequest(c: EasyChoice, stairs: { key: string }[]) {
 interface State {
   lang: Lang; mode: Mode; view: View; setView(v: View): void;
   page: Page; setPage(p: Page): void;
+  spot: Spot | null; showSpot(s: Omit<Spot, 'at'> | null): void;
   sample: Sample | null; data: InputData | null; config: Record<string, any>;
   easy: EasyChoice; base: SimResult | null; result: SimResult | null;
   loading: boolean; error: string | null; issues: Issue[];
@@ -49,6 +53,7 @@ export const useStore = create<State>((set, get) => ({
   view: (load('sms-view') as View) || 'auto' as unknown as View,
   setView(v) { save('sms-view', v); set({ view: v }); },
   page: 'play', setPage(p) { set({ page: p }); },
+  spot: null, showSpot(s) { set({ spot: s ? { ...s, at: performance.now() } : null }); },
   sample: null, data: null, config: {}, easy: EASY0, base: null, result: null,
   loading: false, error: null, issues: [],
   time: 0, playing: false, speed: 4, autoPause: true, holdUntil: 0, focus: null, finished: false,

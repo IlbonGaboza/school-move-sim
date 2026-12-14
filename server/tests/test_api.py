@@ -5,7 +5,11 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
+import os
+
+os.environ["SMS_SAMPLE"] = "data"   # 엔진 회귀 기준(단순 학교)과 같은 데이터로 API 를 검사한다
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import app as app_module  # noqa: E402
 from app import app  # noqa: E402
 
 client = TestClient(app)
@@ -51,3 +55,16 @@ def test_export_zip():
     r = client.post("/api/export", json={"scenario_name": "테스트"})
     z = zipfile.ZipFile(io.BytesIO(r.content))
     assert {"positions.csv", "merge_events.csv", "validation.csv", "run_meta.json"} <= set(z.namelist())
+
+
+def test_campus_sample_runs():
+    """웹 기본 예시(본관 + 특별동 + 연결 복도)도 오류 없이 돌아간다."""
+    old = app_module.SAMPLE_DIR
+    try:
+        app_module.SAMPLE_DIR = app_module.ENGINE_DIR / "data_campus"
+        s = client.get("/api/sample").json()
+        assert len(s["groups"]) == 16 and len(s["stairs"]) == 5
+        r = client.post("/api/simulate", json={"scenario": {"closed_stairs": ["중앙 계단"]}}).json()
+        assert all(g["arrival"] > 0 for g in r["groups"]) and not [i for i in r["run"]["issues"] if i["level"] == "error"]
+    finally:
+        app_module.SAMPLE_DIR = old
