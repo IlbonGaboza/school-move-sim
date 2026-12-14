@@ -78,8 +78,6 @@ svg { flex: none; }
 .stage > .map-wrap { grid-area: 1 / 1; }
 .map2d { width: min(100cqw, calc(100cqh * var(--ar))); height: min(100cqh, calc(100cqw / var(--ar))); }
 .map2d .map { width: 100%; height: 100%; }
-.scene3d { position: relative; width: 100%; height: 100%; }
-.scene-host { position: absolute; inset: 0; overflow: hidden; }
 .play-side { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
 .question h2 { font-size: 21px; line-height: 1.35; font-weight: 650; margin: 0; letter-spacing: -0.02em; }
 .question p { margin: 4px 0 0; color: var(--mute); font-size: 14px; line-height: 1.5; }
@@ -252,12 +250,30 @@ tr.click { cursor: pointer; } tr.click:hover { background: var(--panel); }
 .caution { margin-top: 14px; border: 1px solid #ffd3ce; background: #fff5f4; padding: 10px 14px; border-radius: var(--r); font-size: 14px; }
 
 /* 3D */
-.scene3d { background: linear-gradient(180deg, #a9dcff 0%, #d8f0ff 55%, #eef9ff 100%); }
-.scene-host { touch-action: none; }
-.scene-host canvas { display: block; width: 100%; cursor: grab; }
-.scene-host canvas:active { cursor: grabbing; }
-.hint3d { position: absolute; left: 10px; bottom: 8px; margin: 0; font-size: 12px; color: #3d4a63; pointer-events: none; max-width: 70%;
-  background: rgb(255 255 255 / .8); padding: 3px 8px; border-radius: 4px; }
+.building { position: absolute; inset: 0; overflow: hidden; }
+.building canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+.campus-choice { display: grid; gap: 6px; font-size: 14px; }
+.campus-choice small { display: block; color: var(--mute); line-height: 1.45; }
+.campus-actions { display: grid; gap: 5px; }
+.campus-actions .btn { justify-content: center; font-size: 14px; padding: 5px; }
+.play-side .note { font-size: 12px; color: var(--mute); margin: 0; }
+.shop-stats { position: absolute; top: 10px; z-index: 2; padding: 3px 6px 3px 10px; display: flex; gap: 8px; background: var(--card); border-radius: var(--r); align-items: center; font-size: 13px; }
+.shop-stats b { font-size: 19px; font-variant-numeric: tabular-nums; }
+.shop-stats button { border: 0; color: var(--blue); background: var(--panel); padding: 8px 12px; border-radius: 9px; font-weight: 700; }
+.building canvas:active { cursor: grabbing; }
+.levels { position: absolute; bottom: 10px; right: 10px; display: flex; gap: 2px; max-width: 92%; overflow: auto; background: var(--bg); padding: 3px; border-radius: 10px; box-shadow: 0 2px 12px #17283924; }
+.levels button { flex: none; border: none; background: transparent; font-size: 13px; font-weight: 700; padding: 8px 11px; border-radius: 8px; }
+.levels button[aria-pressed=true] { background: var(--blue); color: white; }
+.building span { position: absolute; inset: 0 auto auto 0; pointer-events: none; font-size: 12px; font-weight: 800; background: var(--bg); border-radius: 5px; padding: 1px 5px; }
+.building small, .building strong { position: absolute; left: 14px; pointer-events: none; }
+.building small { bottom: 62px; color: var(--mute); background: var(--bg); padding: 2px 6px; border-radius: 5px; }
+.building strong { z-index: 1; }
+.building strong { top: 62px; right: 14px; width: fit-content; padding: 6px 12px; border-radius: 10px; background: var(--red); color: white; }
+@container (max-width: 640px) {
+  .shop-stats { top: 55px; }
+  .building small { display: none; }
+  .building strong { top: 105px; }
+}
 
 
 /* 연구자 보기 입구 (맨 아래) */

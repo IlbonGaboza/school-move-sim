@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { encountersOf, useStore } from '../store';
 import { useLayout, useT } from '../hooks';
+import { isKagaku } from '../lib/kagaku';
 import { cellXY, groupColors, nodeLabel, placeName, positionsAt } from '../lib/geometry';
 
 type VB = [number, number, number, number];
@@ -29,6 +30,7 @@ export function MapView() {
   // 정적 부분 (건물)
   const staticSvg = useMemo(() => {
     if (!r || !L) return null;
+    const tokyo = isKagaku(r);
     const live = new Set<string>(r.building.edges.flatMap(e => [e.a, e.b]));
     return (
       <g>
@@ -49,13 +51,14 @@ export function MapView() {
             const closed = !live.has(n.id);
             return (<g key={n.id}>
               <rect x={x - 2} y={y - 2} width={4} height={4} rx={0.6} className={closed ? 'n-stair closed' : 'n-stair'} />
-              <text x={x} y={y + 5.6} className={closed ? 'n-sub closed' : 'n-sub'}>{closed ? t.closed : t.stairs}</text>
+              <text x={x} y={tokyo ? y + 1 : y + 5.6} className={closed ? 'n-sub closed' : 'n-sub'}>{closed ? t.closed : tokyo ? nodeLabel(n, lang).match(/[CDE]/)?.[0] ?? t.stairs : t.stairs}</text>
             </g>);
           }
-          const sp = n.type !== 'classroom', w = sp ? 11 : 8, lab = nodeLabel(n, lang);
+          const sp = n.type !== 'classroom', w = sp ? (tokyo ? 9.6 : 11) : 8, lab = nodeLabel(n, lang);
           return (<g key={n.id}>
             <rect x={x - w / 2} y={y - 2.6} width={w} height={5.2} rx={1} className={sp ? 'n-room sp' : 'n-room'} />
-            <text x={x} y={y + 1} className={sp ? 'n-lab sp' : 'n-lab'}>{sp ? lab : lab.split(' ')[0]}</text>
+            <text x={x} y={y + 1} className={sp ? 'n-lab sp' : 'n-lab'}
+              textLength={tokyo && sp && lab.length >= 4 ? 8.9 : undefined} lengthAdjust="spacingAndGlyphs">{sp ? lab : lab.split(' ')[0]}</text>
           </g>);
         })}
       </g>

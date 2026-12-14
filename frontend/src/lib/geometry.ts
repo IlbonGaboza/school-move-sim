@@ -37,21 +37,25 @@ export function cellXY(r: SimResult, L: Layout, cid: string): [number, number] {
 
 /** 시각 t 의 그룹 위치(지도 좌표). 이웃한 두 시각 사이를 부드럽게 잇는다. */
 export function positionsAt(r: SimResult, L: Layout, t: number): Map<number, [number, number]> {
+  return interpolatePositions(r, t, L.PN, (p, q, f) =>
+    [p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f]);
+}
+
+export function interpolatePositions<P>(r: SimResult, t: number, point: (id: string) => P, mix: (a: P, b: P, f: number) => P) {
   const dt = r.time.dt, s = Math.min(r.frames.length - 1, Math.max(0, Math.floor(t / dt + 1e-9)));
   const frac = Math.min(1, Math.max(0, t / dt - s));
   const at = (fr: Frame | undefined) => {
-    const m = new Map<number, [number, number]>();
+    const m = new Map<number, P>();
     for (const [gi, U, V, rr] of fr || []) {
-      const [ux, uy] = L.PN(U), [vx, vy] = L.PN(V);
-      m.set(gi, [ux + (vx - ux) * rr, uy + (vy - uy) * rr]);
+      m.set(gi, mix(point(U), point(V), rr));
     }
     return m;
   };
   const a = at(r.frames[s]), b = at(r.frames[s + 1]);
-  const out = new Map<number, [number, number]>();
+  const out = new Map<number, P>();
   for (const [gi, p] of a) {
     const q = b.get(gi);
-    out.set(gi, q ? [p[0] + (q[0] - p[0]) * frac, p[1] + (q[1] - p[1]) * frac] : p);
+    out.set(gi, q !== undefined ? mix(p, q, frac) : p);
   }
   return out;
 }

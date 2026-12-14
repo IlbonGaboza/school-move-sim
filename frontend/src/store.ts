@@ -64,7 +64,9 @@ export const useStore = create<State>((set, get) => ({
       set({ sample });
       const base = await api.simulate(easyRequest(EASY0, sample.stairs));
       set({ base, result: base, loading: false, time: 0, finished: false });
-      if (get().mode === 'easy') setTimeout(() => get().play(), 900);
+      if (get().mode === 'easy') setTimeout(() => {
+        if (get().result === base && !get().loading) get().play();
+      }, 900);
     } catch (e) { set({ loading: false, error: (e as Error).message }); }
   },
 
@@ -74,19 +76,22 @@ export const useStore = create<State>((set, get) => ({
     try {
       const result = await api.simulate({ ...easyRequest(c, get().result?.building.stairs || sample?.stairs || []), data });
       set({ result, loading: false, time: 0, finished: false, focus: null, holdUntil: 0 });
-      setTimeout(() => get().play(), 400);
+      setTimeout(() => {
+        if (get().result === result && !get().loading) get().play();
+      }, 400);
     } catch (e) { set({ loading: false, error: (e as Error).message }); }
   },
 
   async runResearch(opts = {}) {
     const data = opts.data !== undefined ? opts.data : get().data;
     const config = opts.config ?? get().config;
-    set({ loading: true, error: null, issues: [], playing: false, data, config });
+    set({ loading: true, error: null, issues: [], playing: false });
     try {
       const result = await api.simulate({ data, config, scenario_name: 'research' });
       // 데이터가 바뀌면 쉬운 보기의 비교 기준도 새 데이터로 다시 만든다
       const base = opts.data !== undefined ? await api.simulate({ ...easyRequest(EASY0, result.building.stairs), data }) : get().base;
-      set({ result, base, loading: false, time: 0, finished: false, focus: null, easy: EASY0 });
+      set({ result, base, data, config, loading: false, time: 0, finished: false, focus: null, easy: EASY0,
+        holdUntil: 0, selectedGroup: null });
     } catch (e) {
       set({ loading: false, error: (e as Error).message, issues: e instanceof ApiError ? e.issues : [] });
     }
