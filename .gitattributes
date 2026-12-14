@@ -1,0 +1,5 @@
+# GitHub 언어 통계에서 예전 단일 페이지(v0.3)와 빌드 결과물을 뺀다.
+# web/index.html 은 tools/build_web.py 가 엔진과 예시 데이터를 넣어 만든 파일이라 같은 코드가 두 번 세어진다.
+web/** linguist-vendored
+web/index.html linguist-generated
+frontend/package-lock.json linguist-generated
