@@ -1,0 +1,47 @@
+// FastAPI /api/simulate 응답 모양 (server/app.py 와 맞춘다)
+export type MergeMode = 'overlap' | 'proximity';
+
+export interface NodeInfo { id: string; floor: number; type: string; label: string; label_ja: string; x: number; y: number }
+export interface EdgeInfo { id: string; a: string; b: string; length: number; n: number }
+export interface StairSide { key: string; label: string; label_ja: string; node_ids: string[] }
+export interface GroupInfo {
+  id: string; origin: string; dest: string; dep: number; size: number; speed: number;
+  path: string[]; length: number; arrival: number; tie_count: number;
+}
+export interface CellEvent {
+  event_id: string; mode: MergeMode; cell_id: string; edge_id: string; floor: number; x: string; y: string;
+  group_a: string; group_b: string; time_start: string; time_end: string; overlap_seconds: string; gap_seconds: string; people: number;
+}
+export interface Encounter {
+  encounter_id: string; group_a: string; group_b: string; time_start: number; time_end: number;
+  cell_id: string; cells: string[]; people: number;
+}
+export interface Issue { level: 'error' | 'warning' | 'info'; code: string; ref: string; message: string }
+export type Frame = [number, string, string, number][];
+
+export interface SimResult {
+  run: { scenario: string; scenario_params: Scenario; config: Record<string, any>; model_version: string; warnings: string[]; issues: Issue[] };
+  building: {
+    floors: Record<string, string>[]; nodes: NodeInfo[]; edges: EdgeInfo[];
+    cells: Record<string, [string, number, number, number, number]>; stairs: StairSide[];
+  };
+  groups: GroupInfo[];
+  time: { dt: number; steps: number; duration: number };
+  frames: Frame[];
+  candidates_at: string[][];
+  events: Record<MergeMode, CellEvent[]>;
+  encounters: Record<MergeMode, Encounter[]>;
+  cell_summary: Record<string, any>[];
+}
+
+export interface Scenario {
+  speed_factor?: number;
+  departure?: 'plan' | 'same' | 'spread' | 'split';
+  split?: { early: number; middle: number; late: number };
+  break_seconds?: number;
+  closed_stairs?: string[];
+}
+
+export interface InputData { nodes: Record<string, string>[]; edges: Record<string, string>[]; groups: Record<string, string>[]; floors?: Record<string, string>[] }
+
+export interface Sample extends InputData { config: Record<string, any>; stairs: StairSide[]; model_version: string }

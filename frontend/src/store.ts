@@ -1,0 +1,120 @@
+// 앱 상태를 한 곳에서 관리한다. 2D·3D 화면은 모두 같은 time 을 읽는다 (각자 타이머를 두지 않는다).
+import { create } from 'zustand';
+import { api, ApiError } from './api';
+import type { Lang } from './i18n';
+import type { Encounter, InputData, Issue, MergeMode, Sample, Scenario, SimResult } from './types';
+
+export type Mode = 'easy' | 'research';
+export interface EasyChoice { speed: 'slow' | 'normal' | 'fast'; dep: 'plan' | 'same' | 'spread' | 'split'; stairs: string; meet: MergeMode }
+export const EASY0: EasyChoice = { speed: 'normal', dep: 'plan', stairs: 'all', meet: 'proximity' };
+
+const HOLD_MS = 1800;   // 만남 순간에 멈춰 있는 시간
+const load = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
+const save = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* 저장 불가 환경 */ } };
+
+function easyRequest(c: EasyChoice, stairs: { key: string }[]) {
+  const scenario: Scenario = {
+    speed_factor: { slow: 0.75, normal: 1, fast: 1.25 }[c.speed],
+    departure: c.dep,
+    ...(c.dep === 'split' ? { split: { early: 0.4, middle: 0.4, late: 0.2 }, break_seconds: 600 } : {}),
+    closed_stairs: c.stairs === 'all' ? [] : stairs.map(s => s.key).filter(k => k !== c.stairs),
+  };
+  return { scenario, config: { merge_mode: c.meet, merge_time_tolerance_seconds: 2 } };
+}
+
+interface State {
+  lang: Lang; mode: Mode;
+  sample: Sample | null; data: InputData | null; config: Record<string, any>;
+  easy: EasyChoice; base: SimResult | null; result: SimResult | null;
+  loading: boolean; error: string | null; issues: Issue[];
+  time: number; playing: boolean; speed: number; autoPause: boolean; holdUntil: number; focus: string | null; finished: boolean;
+  selectedGroup: string | null;
+  setLang(l: Lang): void; setMode(m: Mode): void;
+  init(): Promise<void>;
+  runEasy(c: EasyChoice): Promise<void>;
+  runResearch(opts?: { data?: InputData | null; config?: Record<string, any> }): Promise<void>;
+  play(): void; pause(): void; restart(): void; seek(t: number): void; setSpeed(s: number): void; setAutoPause(v: boolean): void;
+  tick(ms: number, now: number): void;
+  selectGroup(id: string | null): void; focusEncounter(e: Encounter): void;
+}
+
+export const encountersOf = (r: SimResult | null): Encounter[] => (r ? r.encounters[r.run.config.merge_mode as MergeMode] || [] : []);
+
+export const useStore = create<State>((set, get) => ({
+  lang: (load('sms-lang') as Lang) === 'ja' ? 'ja' : 'ko',
+  mode: load('sms-mode') === 'research' ? 'research' : 'easy',
+  sample: null, data: null, config: {}, easy: EASY0, base: null, result: null,
+  loading: false, error: null, issues: [],
+  time: 0, playing: false, speed: 4, autoPause: true, holdUntil: 0, focus: null, finished: false,
+  selectedGroup: null,
+
+  setLang(l) { save('sms-lang', l); document.documentElement.lang = l; set({ lang: l }); },
+  setMode(m) { save('sms-mode', m); set({ mode: m }); },
+
+  async init() {
+    set({ loading: true, error: null });
+    try {
+      const sample = await api.sample();
+      set({ sample });
+      const base = await api.simulate(easyRequest(EASY0, sample.stairs));
+      set({ base, result: base, loading: false, time: 0, finished: false });
+      if (get().mode === 'easy') setTimeout(() => get().play(), 900);
+    } catch (e) { set({ loading: false, error: (e as Error).message }); }
+  },
+
+  async runEasy(c) {
+    const { sample, data } = get();
+    set({ easy: c, loading: true, error: null, playing: false });
+    try {
+      const result = await api.simulate({ ...easyRequest(c, get().result?.building.stairs || sample?.stairs || []), data });
+      set({ result, loading: false, time: 0, finished: false, focus: null, holdUntil: 0 });
+      setTimeout(() => get().play(), 400);
+    } catch (e) { set({ loading: false, error: (e as Error).message }); }
+  },
+
+  async runResearch(opts = {}) {
+    const data = opts.data !== undefined ? opts.data : get().data;
+    const config = opts.config ?? get().config;
+    set({ loading: true, error: null, issues: [], playing: false, data, config });
+    try {
+      const result = await api.simulate({ data, config, scenario_name: 'research' });
+      // 데이터가 바뀌면 쉬운 보기의 비교 기준도 새 데이터로 다시 만든다
+      const base = opts.data !== undefined ? await api.simulate({ ...easyRequest(EASY0, result.building.stairs), data }) : get().base;
+      set({ result, base, loading: false, time: 0, finished: false, focus: null, easy: EASY0 });
+    } catch (e) {
+      set({ loading: false, error: (e as Error).message, issues: e instanceof ApiError ? e.issues : [] });
+    }
+  },
+
+  play() { const { finished } = get(); set({ playing: true, ...(finished ? { time: 0, finished: false } : {}) }); },
+  pause() { set({ playing: false, holdUntil: 0 }); },
+  restart() { set({ time: 0, finished: false, focus: null, holdUntil: 0, playing: true }); },
+  seek(t) { const r = get().result; if (!r) return; set({ time: Math.max(0, Math.min(r.time.duration, t)), finished: false, holdUntil: 0 }); },
+  setSpeed(s) { set({ speed: s }); },
+  setAutoPause(v) { set({ autoPause: v }); },
+
+  tick(ms, now) {
+    const s = get(); const r = s.result;
+    if (!s.playing || !r) return;
+    if (s.holdUntil > now) return;
+    if (s.holdUntil) set({ holdUntil: 0 });
+    const t0 = s.time, t1 = Math.min(r.time.duration, t0 + (ms / 1000) * s.speed);
+    // 아무도 움직이지 않는 구간(예: 쉬는 시간 중간)은 다음 출발 직전으로 건너뛴다
+    const step = Math.floor(t0 / r.time.dt + 1e-9);
+    if (!(r.frames[step] || []).length) {
+      const next = Math.min(...r.groups.map(g => g.dep).filter(d => d > t0 + 1));
+      if (Number.isFinite(next) && next - t0 > 3) { set({ time: Math.max(t0, next - 1) }); return; }
+    }
+    if (s.autoPause) {
+      const hit = encountersOf(r).find(e => e.time_start > t0 && e.time_start <= t1);
+      if (hit) { set({ time: hit.time_start, holdUntil: now + HOLD_MS, focus: hit.encounter_id }); return; }
+    }
+    const last = encountersOf(r).filter(e => e.time_start <= t1).at(-1);
+    const keepFocus = last && t1 - last.time_end < 2 ? last.encounter_id : null;
+    if (t1 >= r.time.duration) set({ time: t1, playing: false, finished: true, focus: null });
+    else set({ time: t1, focus: keepFocus });
+  },
+
+  selectGroup(id) { set({ selectedGroup: get().selectedGroup === id ? null : id }); },
+  focusEncounter(e) { set({ time: e.time_start, focus: e.encounter_id, playing: false, finished: false }); },
+}));
