@@ -6,7 +6,7 @@ import type { Encounter, InputData, Issue, MergeMode, Sample, Scenario, SimResul
 
 export type Mode = 'easy' | 'research';
 export type View = '2d' | '3d';
-export type Page = 'play' | 'report' | 'exp' | 'research';
+export type Page = 'home' | 'play' | 'report' | 'exp' | 'research';
 export interface EasyChoice { speed: 'slow' | 'normal' | 'fast'; dep: 'plan' | 'same' | 'split'; stairs: string; meet: MergeMode }
 // stairs: 막을 계단 하나 ('none' = 모두 사용)
 export const EASY0: EasyChoice = { speed: 'normal', dep: 'plan', stairs: 'none', meet: 'proximity' };
@@ -29,7 +29,7 @@ function easyRequest(c: EasyChoice, stairs: { key: string }[]) {
 
 interface State {
   lang: Lang; mode: Mode; view: View; setView(v: View): void;
-  page: Page; setPage(p: Page): void;
+  page: Page; setPage(p: Page): void; seen(p: Page): void;
   spot: Spot | null; showSpot(s: Omit<Spot, 'at'> | null): void;
   sample: Sample | null; data: InputData | null; config: Record<string, any>;
   easy: EasyChoice; base: SimResult | null; result: SimResult | null;
@@ -39,6 +39,8 @@ interface State {
   setLang(l: Lang): void; setMode(m: Mode): void;
   init(): Promise<void>;
   runEasy(c: EasyChoice): Promise<void>;
+  /** 시나리오: 반별 이동 계획(groups.csv 행)을 바꿔서 돌린다. null = 원래 계획 */
+  plan: Record<string, string | number>[] | null; runPlan(rows: Record<string, string | number>[] | null, c?: EasyChoice): Promise<void>;
   runResearch(opts?: { data?: InputData | null; config?: Record<string, any> }): Promise<void>;
   play(): void; pause(): void; restart(): void; seek(t: number): void; setSpeed(s: number): void; setAutoPause(v: boolean): void;
   tick(ms: number, now: number): void;
@@ -52,15 +54,17 @@ export const useStore = create<State>((set, get) => ({
   mode: load('sms-mode') === 'research' ? 'research' : 'easy',
   view: (load('sms-view') as View) || 'auto' as unknown as View,
   setView(v) { save('sms-view', v); set({ view: v }); },
-  page: 'play', setPage(p) { set({ page: p }); },
+  // 한 페이지를 스크롤로 내려가며 본다: setPage 는 그 구역으로 스크롤, page 는 지금 보이는 구역
+  page: 'home', setPage(p) { document.getElementById(`sec-${p}`)?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); set({ page: p }); },
+  seen(p) { if (get().page !== p) set({ page: p }); },
   spot: null, showSpot(s) { set({ spot: s ? { ...s, at: performance.now() } : null }); },
-  sample: null, data: null, config: {}, easy: EASY0, base: null, result: null,
+  sample: null, data: null, config: {}, easy: EASY0, base: null, result: null, plan: null,
   loading: false, error: null, issues: [],
   time: 0, playing: false, speed: 4, autoPause: true, holdUntil: 0, focus: null, finished: false,
   selectedGroup: null,
 
   setLang(l) { save('sms-lang', l); document.documentElement.lang = l; set({ lang: l }); },
-  setMode(m) { save('sms-mode', m); set({ mode: m, page: m === 'research' ? 'research' : 'play' }); },
+  setMode(m) { save('sms-mode', m); set({ mode: m }); setTimeout(() => get().setPage(m === 'research' ? 'research' : 'play'), 50); },
 
   async init() {
     if (get().loading || get().result) return;   // 이미 불러왔거나 불러오는 중이면 다시 받지 않는다
@@ -70,12 +74,17 @@ export const useStore = create<State>((set, get) => ({
       set({ sample });
       const base = await api.simulate(easyRequest(EASY0, sample.stairs));
       set({ base, result: base, loading: false, time: 0, finished: false });
-      if (get().mode === 'easy') setTimeout(() => get().play(), 900);
+      // 홈 화면에서는 기다렸다가 '시뮬레이션 시작하기'를 누르면 처음부터 재생
+      // 자동 재생은 시뮬레이션 구역이 화면에 들어올 때 (App 의 관찰자)
     } catch (e) { set({ loading: false, error: (e as Error).message }); }
   },
 
+  async runPlan(rows, c) { set({ plan: rows }); await get().runEasy(c ?? get().easy); },
+
   async runEasy(c) {
-    const { sample, data } = get();
+    const { sample, plan } = get();
+    // 연구자가 넣은 데이터가 우선, 아니면 예시 데이터에 바뀐 반 계획만 끼워 넣는다
+    const data = get().data ?? (plan && sample ? { nodes: sample.nodes, edges: sample.edges, floors: sample.floors, groups: plan } as unknown as InputData : undefined);
     set({ easy: c, loading: true, error: null, playing: false });
     try {
       const result = await api.simulate({ ...easyRequest(c, get().result?.building.stairs || sample?.stairs || []), data });

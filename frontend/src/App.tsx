@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect } from 'react';
-import { useStore } from './store';
+import { useStore, type Page } from './store';
 import { useT } from './hooks';
 import { Footer, Header } from './components/Header';
 import { Insights } from './components/Insights';
@@ -11,6 +11,7 @@ import { MapView } from './components/MapView';
 import { Timeline } from './components/Timeline';
 import { GroupList } from './components/SidePanel';
 import { Report } from './components/Report';
+import { Home } from './components/Home';
 import { WhatIf } from './components/WhatIf';
 import { Research } from './components/Research';
 import { webglAvailable } from './lib/webgl';
@@ -50,7 +51,7 @@ function PlayPage({ shown, can3d }: { shown: '2d' | '3d'; can3d: boolean }) {
         <Insights />
         {mode === 'easy' && <OptionPanel />}
         {mode === 'research' && <GroupList />}
-        <button className={`btn next${finished ? ' pri' : ''}`} onClick={() => setPage('report')}>{t.toReport} →</button>
+        <button className={`btn next${finished ? ' pri' : ''}`} onClick={() => setPage('report')}>{t.toReport}</button>
       </aside>
     </section>
   );
@@ -73,19 +74,35 @@ export default function App() {
     return () => cancelAnimationFrame(raf);
   }, []);
 
-  // 화면을 바꾸면 맨 위부터 보이게
-  useEffect(() => { window.scrollTo({ top: 0 }); }, [page]);
+  // 지금 보이는 구역을 머리글 탭에 표시하고, 시뮬레이션 구역이 처음 보이면 재생을 시작한다
+  useEffect(() => {
+    if (!result) return;
+    let started = false;
+    const io = new IntersectionObserver(es => {
+      for (const e of es) if (e.isIntersecting) {
+        const p = (e.target as HTMLElement).dataset.page as Page;
+        useStore.getState().seen(p);
+        if (p === 'play' && !started) { started = true; const st = useStore.getState(); if (!st.playing && st.time === 0) st.play(); }
+      }
+    }, { rootMargin: '-45% 0px -50% 0px' });
+    document.querySelectorAll<HTMLElement>('[data-page]').forEach(el => io.observe(el));
+    return () => io.disconnect();
+  }, [result, mode]);
 
   return (
     <div className="app">
       <Header />
-      <main className="page">
-        {error && <div className="error"><b>{t.errorTitle}</b> {error}</div>}
-        {!result && loading && <p className="muted pad">{t.loading}</p>}
-        {result && page === 'play' && <PlayPage shown={shown} can3d={can3d} />}
-        {result && page === 'report' && <Report />}
-        {result && page === 'exp' && <><WhatIf /><Footer /></>}
-        {result && page === 'research' && mode === 'research' && <Research />}
+      <main>
+        {error && <div className="error wrap"><b>{t.errorTitle}</b> {error}</div>}
+        <div id="sec-home" data-page="home"><Home /></div>
+        {!result && loading && <p className="muted pad wrap">{t.loading}</p>}
+        {result && <>
+          <section id="sec-play" data-page="play" className="screen"><PlayPage shown={shown} can3d={can3d} /></section>
+          <section id="sec-report" data-page="report" className="screen alt long"><Report /></section>
+          <section id="sec-exp" data-page="exp" className="screen long"><WhatIf /></section>
+          {mode === 'research' && <section id="sec-research" data-page="research" className="screen alt"><Research /></section>}
+        </>}
+        <Footer />
       </main>
     </div>
   );
