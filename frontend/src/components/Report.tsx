@@ -1,8 +1,8 @@
 // 분석 리포트: 층별 평면도 히트맵 + 핵심 숫자 + 그래프. 3D 재생이 끝난 뒤 보는 '결과 화면'.
 import { useMemo, useState } from 'react';
 import { encountersOf, useStore } from '../store';
-import { useLayout, useT } from '../hooks';
-import { nodeLabel, placeName } from '../lib/geometry';
+import { useT } from '../hooks';
+import { makeLayout, nodeLabel, placeName } from '../lib/geometry';
 import type { SimResult } from '../types';
 
 type Metric = 'pass' | 'meet' | 'peak';
@@ -23,9 +23,11 @@ function cellValues(r: SimResult, m: Metric): Map<string, number> {
 
 export function Report() {
   const t = useT();
-  const L = useLayout();
   const { result: r, lang, seek, setPage } = useStore();
-  const [metric, setMetric] = useState<Metric>('pass');
+  // 리포트 지도는 세로로 긴 칸에 들어가니 층을 위아래로 쌓는다
+  const L = useMemo(() => (r ? makeLayout(r, 'stack') : null), [r]);
+  // 첫 번째 답 카드(가장 많이 엇갈리는 곳)와 같은 지표로 시작
+  const [metric, setMetric] = useState<Metric>('meet');
   const [floor, setFloor] = useState<number | 'all'>('all');
 
   const data = useMemo(() => {
@@ -65,6 +67,7 @@ export function Report() {
   const shown = floor === 'all' ? L.floors : [floor];
   const top = Math.min(...shown.map(f => L.bands.get(f)!.top));
   const bottom = Math.max(...shown.map(f => { const b = L.bands.get(f)!; return b.top + b.h; }));
+  const left = Math.min(...shown.map(f => L.bands.get(f)!.left)), right = Math.max(...shown.map(f => L.bands.get(f)!.left + L.bandW));
   const maxBin = Math.max(1, ...data.bins.map(b => b.n));
 
   return (
@@ -83,12 +86,12 @@ export function Report() {
               {L.floors.map(f => <button key={f} aria-pressed={floor === f} onClick={() => setFloor(f)}>{t.floor(f)}</button>)}
             </div>
           </div>
-          <svg className="heatmap" viewBox={`0 ${top} ${L.W} ${bottom - top}`} role="img" aria-label={t.repTitle}>
+          <svg className="heatmap" viewBox={`${left} ${top} ${right - left} ${bottom - top}`} role="img" aria-label={t.repTitle}>
             <defs><filter id="hm-blur" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="2.2" /></filter></defs>
             {shown.map(f => { const b = L.bands.get(f)!; return (
               <g key={f}>
-                <rect x={0} y={b.top} width={L.W} height={b.h} fill="#fff" stroke="#d6dfeb" strokeWidth={0.3} />
-                <text x={2.5} y={b.top + 5.5} className="hm-floor">{t.floor(f)}</text>
+                <rect x={b.left} y={b.top} width={L.bandW} height={b.h} fill="#fff" stroke="#d6dfeb" strokeWidth={0.3} />
+                <text x={b.left + 2.5} y={b.top + 5.5} className="hm-floor">{t.floor(f)}</text>
               </g>); })}
             {r.building.edges.map(e => {
               const A = L.node.get(e.a)!, B = L.node.get(e.b)!;
@@ -127,12 +130,16 @@ export function Report() {
           </div>
           <div className="card chart">
             <h3>{t.cTime}<small>{t.cTimeNote}</small></h3>
+            <div className="vchart">
+            <div className="yaxis">{[1, 0.5, 0].map(k => <span key={k}>{Math.round(maxBin * k)}{t.people}</span>)}</div>
             <div className="vbars">
+              {[0.5, 1].map(k => <hr key={k} style={{ bottom: `${k * 100}%` }} />)}
               {data.bins.map((b, i) => (
                 <div key={i} title={`${Math.round(b.t0)}${t.sec}: ${b.n}${t.people}`} onClick={() => { seek(b.t0); setPage('play'); }} style={{ cursor: 'pointer' }}>
                   <i className={b.hot ? 'hot' : ''} style={{ height: `${(b.n / maxBin) * 100}%` }} />
                 </div>
               ))}
+            </div>
             </div>
             <div className="vaxis"><span>0{t.sec}</span><span>{Math.round(r.time.duration / 2)}{t.sec}</span><span>{Math.round(r.time.duration)}{t.sec}</span></div>
           </div>

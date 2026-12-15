@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import io
 import json
+import re
 import os
 import sys
 import zipfile
@@ -31,8 +32,11 @@ DATA_DIR = ENGINE_DIR / "data"
 SAMPLE_DIR = ENGINE_DIR / os.environ.get("SMS_SAMPLE", "data_campus")
 LIMITS = {"nodes": 5000, "edges": 10000, "groups": 1000, "steps": 7200}
 
+from fastapi.middleware.gzip import GZipMiddleware  # noqa: E402
+
 app = FastAPI(title="School Movement Simulator API", version=MODEL_VERSION)
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173"], allow_methods=["*"], allow_headers=["*"])
+app.add_middleware(GZipMiddleware, minimum_size=1000)  # 결과 JSON(80KB 안팎)을 압축해서 보낸다
 
 
 class Data(BaseModel):
@@ -53,6 +57,20 @@ def _sample():
     nodes, edges, groups = load_dir(SAMPLE_DIR)
     cfg = json.loads((SAMPLE_DIR / "config.json").read_text(encoding="utf-8"))
     return {"nodes": nodes, "edges": edges, "groups": groups, "floors": load_floors(SAMPLE_DIR) or [], "config": cfg}
+
+
+_NUM = re.compile(r"-?\d+(\.\d+)?([eE]-?\d+)?")
+
+
+def _typed(rows):
+    """CSV 에서 온 숫자 문자열("7", "0.5")을 JSON 숫자로 바꿔 내보낸다 (화면 쪽에서 숫자/문자 혼동 방지).
+    엔진에 다시 넣을 때는 _str_rows 가 문자열로 되돌린다."""
+    def conv(v):
+        if isinstance(v, str) and _NUM.fullmatch(v.strip()):
+            f = float(v)
+            return int(f) if f.is_integer() and "." not in v and "e" not in v.lower() else f
+        return v
+    return [{k: conv(v) for k, v in r.items()} for r in rows]
 
 
 def _str_rows(rows):
@@ -101,7 +119,8 @@ def health():
 @app.get("/api/sample")
 def sample():
     s = _sample()
-    return {**s, "stairs": stair_sides(s["nodes"]), "model_version": MODEL_VERSION}
+    typed = {k: _typed(s[k]) for k in ("nodes", "edges", "groups", "floors")}
+    return {**s, **typed, "stairs": stair_sides(s["nodes"]), "model_version": MODEL_VERSION}
 
 
 @app.post("/api/validate")
@@ -125,7 +144,7 @@ def run_simulation(req: RunRequest):
         "run": {"scenario": req.scenario_name, "scenario_params": req.scenario, "config": res.config,
                 "model_version": MODEL_VERSION, "warnings": res.warnings, "issues": issues},
         "building": {
-            "floors": floors or [],
+            "floors": _typed(floors or []),
             "nodes": list(res.nodes.values()),
             "edges": [{"id": e.id, "a": e.a, "b": e.b, "length": e.length, "n": e.n} for e in res.edges.values()],
             "cells": {cid: [c["edge_id"], c["k"], c["floor"], round(c["x"], 3), round(c["y"], 3)]
@@ -139,9 +158,9 @@ def run_simulation(req: RunRequest):
         # frames[s] = [[그룹 순번, 출발 노드, 도착 노드, 구간 진행률], ...]
         "frames": [[[gi[p["id"]], p["U"], p["V"], round(p["r"], 4)] for p in fr] for fr in res.frames],
         "candidates_at": [sorted(c) for c in res.cand_at],
-        "events": events,
+        "events": {m: _typed(v) for m, v in events.items()},
         "encounters": {m: encounters(events[m], tol) for m in MERGE_MODES},
-        "cell_summary": res.cell_summary,
+        "cell_summary": _typed(res.cell_summary),
         # 칸마다 한 시각에 있던 최대 인원 [인원, 시각] — 사람이 몰릴 가능성 (실제 혼잡 아님)
         "cell_peaks": {cid: list(v) for cid, v in peak_load(res.visits, size_of, t_max).items()},
     }

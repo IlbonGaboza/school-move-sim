@@ -21,7 +21,7 @@ export function Insights() {
   const moving = r.groups.filter(g => g.arrival > time).length;
   const lateDone = done || moving === 0;
   const delta = (a: number | undefined, b: number | undefined, fmt: (d: number) => string) => {
-    if (!changed || a == null || b == null || a === b) return null;
+    if (!changed || !done || a == null || b == null || a === b) return null;
     const d = b - a;
     return <span className={`delta ${d > 0 ? 'up' : 'down'}`}>{t.vsBase} {d > 0 ? '▲' : '▼'}{fmt(Math.abs(d))}</span>;
   };
