@@ -29,7 +29,7 @@ function easyRequest(c: EasyChoice, stairs: { key: string }[]) {
 
 interface State {
   lang: Lang; mode: Mode; view: View; setView(v: View): void;
-  page: Page; setPage(p: Page): void;
+  page: Page; setPage(p: Page): void; seen(p: Page): void;
   spot: Spot | null; showSpot(s: Omit<Spot, 'at'> | null): void;
   sample: Sample | null; data: InputData | null; config: Record<string, any>;
   easy: EasyChoice; base: SimResult | null; result: SimResult | null;
@@ -52,7 +52,9 @@ export const useStore = create<State>((set, get) => ({
   mode: load('sms-mode') === 'research' ? 'research' : 'easy',
   view: (load('sms-view') as View) || 'auto' as unknown as View,
   setView(v) { save('sms-view', v); set({ view: v }); },
-  page: 'home', setPage(p) { set({ page: p }); },
+  // 한 페이지를 스크롤로 내려가며 본다: setPage 는 그 구역으로 스크롤, page 는 지금 보이는 구역
+  page: 'home', setPage(p) { document.getElementById(`sec-${p}`)?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); set({ page: p }); },
+  seen(p) { if (get().page !== p) set({ page: p }); },
   spot: null, showSpot(s) { set({ spot: s ? { ...s, at: performance.now() } : null }); },
   sample: null, data: null, config: {}, easy: EASY0, base: null, result: null,
   loading: false, error: null, issues: [],
@@ -60,7 +62,7 @@ export const useStore = create<State>((set, get) => ({
   selectedGroup: null,
 
   setLang(l) { save('sms-lang', l); document.documentElement.lang = l; set({ lang: l }); },
-  setMode(m) { save('sms-mode', m); set({ mode: m, page: m === 'research' ? 'research' : 'play' }); },
+  setMode(m) { save('sms-mode', m); set({ mode: m }); setTimeout(() => get().setPage(m === 'research' ? 'research' : 'play'), 50); },
 
   async init() {
     if (get().loading || get().result) return;   // 이미 불러왔거나 불러오는 중이면 다시 받지 않는다
@@ -71,7 +73,7 @@ export const useStore = create<State>((set, get) => ({
       const base = await api.simulate(easyRequest(EASY0, sample.stairs));
       set({ base, result: base, loading: false, time: 0, finished: false });
       // 홈 화면에서는 기다렸다가 '시뮬레이션 시작하기'를 누르면 처음부터 재생
-      if (get().mode === 'easy' && get().page === 'play') setTimeout(() => get().play(), 900);
+      // 자동 재생은 시뮬레이션 구역이 화면에 들어올 때 (App 의 관찰자)
     } catch (e) { set({ loading: false, error: (e as Error).message }); }
   },
 
