@@ -6,7 +6,7 @@ import type { Encounter, InputData, Issue, MergeMode, Sample, Scenario, SimResul
 
 export type Mode = 'easy' | 'research';
 export type View = '2d' | '3d';
-export type Page = 'play' | 'report' | 'exp' | 'research';
+export type Page = 'home' | 'play' | 'report' | 'exp' | 'research';
 export interface EasyChoice { speed: 'slow' | 'normal' | 'fast'; dep: 'plan' | 'same' | 'split'; stairs: string; meet: MergeMode }
 // stairs: 막을 계단 하나 ('none' = 모두 사용)
 export const EASY0: EasyChoice = { speed: 'normal', dep: 'plan', stairs: 'none', meet: 'proximity' };
@@ -52,7 +52,7 @@ export const useStore = create<State>((set, get) => ({
   mode: load('sms-mode') === 'research' ? 'research' : 'easy',
   view: (load('sms-view') as View) || 'auto' as unknown as View,
   setView(v) { save('sms-view', v); set({ view: v }); },
-  page: 'play', setPage(p) { set({ page: p }); },
+  page: 'home', setPage(p) { set({ page: p }); },
   spot: null, showSpot(s) { set({ spot: s ? { ...s, at: performance.now() } : null }); },
   sample: null, data: null, config: {}, easy: EASY0, base: null, result: null,
   loading: false, error: null, issues: [],
@@ -70,7 +70,8 @@ export const useStore = create<State>((set, get) => ({
       set({ sample });
       const base = await api.simulate(easyRequest(EASY0, sample.stairs));
       set({ base, result: base, loading: false, time: 0, finished: false });
-      if (get().mode === 'easy') setTimeout(() => get().play(), 900);
+      // 홈 화면에서는 기다렸다가 '시뮬레이션 시작하기'를 누르면 처음부터 재생
+      if (get().mode === 'easy' && get().page === 'play') setTimeout(() => get().play(), 900);
     } catch (e) { set({ loading: false, error: (e as Error).message }); }
   },
 

@@ -11,6 +11,7 @@ import { MapView } from './components/MapView';
 import { Timeline } from './components/Timeline';
 import { GroupList } from './components/SidePanel';
 import { Report } from './components/Report';
+import { Home } from './components/Home';
 import { WhatIf } from './components/WhatIf';
 import { Research } from './components/Research';
 import { webglAvailable } from './lib/webgl';
@@ -50,7 +51,7 @@ function PlayPage({ shown, can3d }: { shown: '2d' | '3d'; can3d: boolean }) {
         <Insights />
         {mode === 'easy' && <OptionPanel />}
         {mode === 'research' && <GroupList />}
-        <button className={`btn next${finished ? ' pri' : ''}`} onClick={() => setPage('report')}>{t.toReport} →</button>
+        <button className={`btn next${finished ? ' pri' : ''}`} onClick={() => setPage('report')}>{t.toReport}</button>
       </aside>
     </section>
   );
@@ -81,7 +82,8 @@ export default function App() {
       <Header />
       <main className="page">
         {error && <div className="error"><b>{t.errorTitle}</b> {error}</div>}
-        {!result && loading && <p className="muted pad">{t.loading}</p>}
+        {!result && loading && page !== 'home' && <p className="muted pad">{t.loading}</p>}
+        {page === 'home' && <Home />}
         {result && page === 'play' && <PlayPage shown={shown} can3d={can3d} />}
         {result && page === 'report' && <Report />}
         {result && page === 'exp' && <><WhatIf /><Footer /></>}
