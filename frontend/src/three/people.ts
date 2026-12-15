@@ -43,7 +43,9 @@ export class Crowd {
   private requested = false;
   private disposed = false;
   private ceiling = Infinity;
-  private readonly limit = matchMedia('(pointer: coarse)').matches || navigator.hardwareConcurrency <= 4 ? 0 : 6;
+  // 상세 모델 수. 휴대폰·태블릿과 2코어 이하는 끄고, 켜진 뒤에도 프레임이 느리면(아래 slow) 스스로 끈다
+  private limit = matchMedia('(pointer: coarse)').matches || navigator.hardwareConcurrency <= 2 ? 0 : 6;
+  private lastFrame = 0; private slowMs = 0;
   private readonly frustum = new THREE.Frustum();
   private readonly bounds = new THREE.Sphere(new THREE.Vector3(), .86);
 
@@ -183,7 +185,7 @@ export class Crowd {
           const distance = center.distanceToSquared(camera.position);
           if (distance < 14 * 14 && this.frustum.intersectsSphere(this.bounds)) {
             nearby.push({ index: idx, distance, base, yaw,
-              cycle: moving && !reduce ? (tt - g.dep) * pace + this.phase[idx] * .19 : null });
+              cycle: moving && !reduce ? (tt - g.dep) * pace + this.phase[idx] * .19 : null });   // 걸은 거리(m)
           }
         }
         B.compose(new THREE.Vector3(base[0], base[1] + bob, base[2]), this.q.setFromAxisAngle(this.up, yaw), new THREE.Vector3(1, 1, 1));
@@ -199,13 +201,18 @@ export class Crowd {
       }
     });
     if (nearby.length && !this.requested) void this.loadDetail();
+    // 상세 모델을 그리는 동안 한 프레임이 계속 45ms(약 22fps)보다 길면 3초 뒤 꺼서 기존 학생으로 돌아간다
+    const now = performance.now(), dt = this.lastFrame ? now - this.lastFrame : 0; this.lastFrame = now;
+    if (this.walkers && nearby.length && dt > 0 && dt < 500) {
+      this.slowMs = dt > 45 ? this.slowMs + dt : Math.max(0, this.slowMs - dt);
+      if (this.slowMs > 3000) { this.limit = 0; nearby.length = 0; console.info('Detail students off: slow frames'); }
+    }
     if (this.walkers) {
       nearby.sort((a, b) => a.distance - b.distance);
       nearby.length = Math.min(nearby.length, this.limit);
       this.walkers.draw(this.group, nearby);
-      for (const { index } of nearby) {
-        for (const m of Object.values(ms)) if (m !== ms.bag) m.setMatrixAt(index, this.Z);
-      }
+      // 상세 모델에는 가방이 없으므로 네모 가방도 같이 숨긴다 (몸과 안 맞아 떠 보이던 문제)
+      for (const { index } of nearby) for (const m of Object.values(ms)) m.setMatrixAt(index, this.Z);
     }
     for (const m of Object.values(ms)) m.instanceMatrix.needsUpdate = true;
   }
