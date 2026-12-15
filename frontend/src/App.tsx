@@ -98,8 +98,8 @@ export default function App() {
         {!result && loading && <p className="muted pad wrap">{t.loading}</p>}
         {result && <>
           <section id="sec-play" data-page="play" className="screen"><PlayPage shown={shown} can3d={can3d} /></section>
-          <section id="sec-report" data-page="report" className="screen alt"><Report /></section>
-          <section id="sec-exp" data-page="exp" className="screen"><WhatIf /></section>
+          <section id="sec-report" data-page="report" className="screen alt long"><Report /></section>
+          <section id="sec-exp" data-page="exp" className="screen long"><WhatIf /></section>
           {mode === 'research' && <section id="sec-research" data-page="research" className="screen alt"><Research /></section>}
         </>}
         <Footer />

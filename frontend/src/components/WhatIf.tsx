@@ -4,8 +4,9 @@ import { useT } from '../hooks';
 import { fmtTime } from '../lib/geometry';
 import { metrics } from '../lib/metrics';
 import { OptionPanel, choiceLabel, useOptionDefs } from './Options';
+import { PlanEditor } from './PlanEditor';
 
-interface SavedExp { choice: EasyChoice; meets: number; peak: number; peakPlace: string; late: number; at: number }
+interface SavedExp { choice: EasyChoice; plan?: Record<string, string | number>[] | null; meets: number; peak: number; peakPlace: string; late: number; at: number }
 const KEY = 'sms-experiments-v2';
 function loadSaved(): SavedExp[] { try { const v = JSON.parse(localStorage.getItem(KEY) || '[]'); return Array.isArray(v) ? v : []; } catch { return []; } }
 function storeSaved(v: SavedExp[]) { try { localStorage.setItem(KEY, JSON.stringify(v.slice(-30))); } catch { /* 저장 불가 */ } }
@@ -13,7 +14,7 @@ function storeSaved(v: SavedExp[]) { try { localStorage.setItem(KEY, JSON.string
 /** 해결책 실험: 조건을 바꾸고 세 지표를 처음 상태와 나란히 비교한다. */
 export function WhatIf() {
   const t = useT();
-  const { easy, runEasy, base, result, lang, loading } = useStore();
+  const { easy, runEasy, base, result, lang, loading, plan, runPlan, setPage } = useStore();
   const mb = useMemo(() => metrics(base, t, lang), [base, t, lang]);
   const mr = useMemo(() => metrics(result, t, lang), [result, t, lang]);
   const [saved, setSaved] = useState<SavedExp[]>(loadSaved);
@@ -22,7 +23,7 @@ export function WhatIf() {
   const defs = useOptionDefs();
   if (!result) return null;
   const label = (c: EasyChoice) => choiceLabel(defs, c);
-  void easy; void runEasy; void EASY0;
+  void runEasy; void EASY0;
   const rows: [string, number | null, number | null, string, string][] = [
     [t.mMeet, mb.meets, mr.meets, t.times(mb.meets), t.times(mr.meets)],
     [t.mPeak, mb.peak?.people ?? null, mr.peak?.people ?? null,
@@ -33,8 +34,13 @@ export function WhatIf() {
     <section className="exp page-in">
       <div className="sec-head"><h2 className="big">{t.expTitle}</h2></div>
       <div className="exp-grid">
+      <div className="exp-build">
+        <PlanEditor />
+        <OptionPanel />
+      </div>
+      <div className="exp-side">
       <div className="exp-main card">
-      <OptionPanel />
+      <h3>{t.resultTitle}{plan && <span className="pill">{t.planOn}</span>}</h3>
       <div className="cmp-wrap">
         <table className="cmp-table">
           <thead><tr><th>{t.metric}</th><th>{t.before}</th><th>{t.after}</th><th>{t.change}</th></tr></thead>
@@ -51,7 +57,8 @@ export function WhatIf() {
           </tbody>
         </table>
         <div className="saved-row">
-          <button className="btn pri" disabled={loading} onClick={() => saveExp({ choice: easy, meets: mr.meets, peak: mr.peak?.people ?? 0, peakPlace: mr.peak?.name ?? '', late: mr.late?.time ?? 0 })}>{t.saveExp}</button>
+          <button className="btn" onClick={() => setPage('play')}>{t.seeSim}</button>
+          <button className="btn pri" disabled={loading} onClick={() => saveExp({ choice: easy, plan, meets: mr.meets, peak: mr.peak?.people ?? 0, peakPlace: mr.peak?.name ?? '', late: mr.late?.time ?? 0 })}>{t.saveExp}</button>
         </div>
       </div>
       </div>
@@ -62,13 +69,14 @@ export function WhatIf() {
             <thead><tr><th>#</th><th>{t.expName}</th><th>{t.mMeet}</th><th>{t.mPeak}</th><th>{t.mLate}</th><th>{t.savedAt}</th><th></th></tr></thead>
             <tbody>{saved.map((e, i) => (
               <tr key={e.at}>
-                <td>{i + 1}</td><td className="name">{label(e.choice)}</td><td className="n">{e.meets}</td>
+                <td>{i + 1}</td><td className="name">{label(e.choice)}{e.plan ? ` · ${t.planOn}` : ''}</td><td className="n">{e.meets}</td>
                 <td>{e.peak}{t.people} · {e.peakPlace}</td><td className="n">{fmtTime(e.late)}</td>
                 <td>{new Date(e.at).toLocaleString(lang === 'ja' ? 'ja-JP' : 'ko-KR', { hour: '2-digit', minute: '2-digit', month: 'numeric', day: 'numeric' })}</td>
-                <td><button className="btn sm" onClick={() => runEasy(e.choice)}>{t.rerun}</button> <button className="btn sm" onClick={() => delExp(e.at)}>{t.del}</button></td>
+                <td><button className="btn sm" onClick={() => runPlan(e.plan ?? null, e.choice)}>{t.rerun}</button> <button className="btn sm" onClick={() => delExp(e.at)}>{t.del}</button></td>
               </tr>))}</tbody>
           </table></div>
         ) : <p className="muted">{t.noSaved}</p>}
+      </div>
       </div>
       </div>
     </section>

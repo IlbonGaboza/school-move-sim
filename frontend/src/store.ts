@@ -39,6 +39,8 @@ interface State {
   setLang(l: Lang): void; setMode(m: Mode): void;
   init(): Promise<void>;
   runEasy(c: EasyChoice): Promise<void>;
+  /** 시나리오: 반별 이동 계획(groups.csv 행)을 바꿔서 돌린다. null = 원래 계획 */
+  plan: Record<string, string | number>[] | null; runPlan(rows: Record<string, string | number>[] | null, c?: EasyChoice): Promise<void>;
   runResearch(opts?: { data?: InputData | null; config?: Record<string, any> }): Promise<void>;
   play(): void; pause(): void; restart(): void; seek(t: number): void; setSpeed(s: number): void; setAutoPause(v: boolean): void;
   tick(ms: number, now: number): void;
@@ -56,7 +58,7 @@ export const useStore = create<State>((set, get) => ({
   page: 'home', setPage(p) { document.getElementById(`sec-${p}`)?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); set({ page: p }); },
   seen(p) { if (get().page !== p) set({ page: p }); },
   spot: null, showSpot(s) { set({ spot: s ? { ...s, at: performance.now() } : null }); },
-  sample: null, data: null, config: {}, easy: EASY0, base: null, result: null,
+  sample: null, data: null, config: {}, easy: EASY0, base: null, result: null, plan: null,
   loading: false, error: null, issues: [],
   time: 0, playing: false, speed: 4, autoPause: true, holdUntil: 0, focus: null, finished: false,
   selectedGroup: null,
@@ -77,8 +79,12 @@ export const useStore = create<State>((set, get) => ({
     } catch (e) { set({ loading: false, error: (e as Error).message }); }
   },
 
+  async runPlan(rows, c) { set({ plan: rows }); await get().runEasy(c ?? get().easy); },
+
   async runEasy(c) {
-    const { sample, data } = get();
+    const { sample, plan } = get();
+    // 연구자가 넣은 데이터가 우선, 아니면 예시 데이터에 바뀐 반 계획만 끼워 넣는다
+    const data = get().data ?? (plan && sample ? { nodes: sample.nodes, edges: sample.edges, floors: sample.floors, groups: plan } as unknown as InputData : undefined);
     set({ easy: c, loading: true, error: null, playing: false });
     try {
       const result = await api.simulate({ ...easyRequest(c, get().result?.building.stairs || sample?.stairs || []), data });
