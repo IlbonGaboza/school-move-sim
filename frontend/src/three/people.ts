@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import type { SimResult } from '../types';
 import type { Plan, StairInfo } from './building';
+import type { StudentPose, loadWalkers } from './walkers';
 import { theme } from './theme';
 
 type P3 = [number, number, number];
@@ -38,7 +39,17 @@ export class Crowd {
   private M = new THREE.Matrix4(); private B = new THREE.Matrix4(); private L = new THREE.Matrix4(); private Z = new THREE.Matrix4().makeScale(0, 0, 0);
   private q = new THREE.Quaternion(); private up = new THREE.Vector3(0, 1, 0); private e = new THREE.Euler();
 
-  constructor(private r: SimResult, private plan: Plan, colors: THREE.Color[]) {
+  private walkers?: Awaited<ReturnType<typeof loadWalkers>>;
+  private requested = false;
+  private disposed = false;
+  private ceiling = Infinity;
+  // 상세 모델 수. 휴대폰·태블릿과 2코어 이하는 끄고, 켜진 뒤에도 프레임이 느리면(아래 slow) 스스로 끈다
+  private limit = matchMedia('(pointer: coarse)').matches || navigator.hardwareConcurrency <= 2 ? 0 : 6;
+  private lastFrame = 0; private slowMs = 0;
+  private readonly frustum = new THREE.Frustum();
+  private readonly bounds = new THREE.Sphere(new THREE.Vector3(), .86);
+
+  constructor(private r: SimResult, private plan: Plan, colors: THREE.Color[], private renderer: THREE.WebGLRenderer) {
     const p = parts();
     this.total = Math.max(1, r.groups.reduce((a, g) => a + g.size, 0));
     const mk = (name: string, geo: THREE.BufferGeometry, color: number, shadow = true, rough = 0.75) => {
@@ -128,7 +139,25 @@ export class Crowd {
     return { p: [x, y, z], yaw: Math.atan2(-R.l.x, -R.l.z) };   // 칠판 쪽을 본다
   }
 
-  update(t: number, playing: boolean, selected: number, dim: boolean) {
+  private async loadDetail() {
+    this.requested = true;
+    try {
+      const module = await import('./walkers');
+      if (this.disposed) return;
+      const walkers = await module.loadWalkers(this.renderer);
+      if (this.disposed) walkers.dispose();
+      else this.walkers = walkers;
+    } catch (error) {
+      console.warn('Using instanced students', error);
+    }
+  }
+
+  update(t: number, playing: boolean, selected: number, dim: boolean, camera: THREE.Camera | null, reduce: boolean) {
+    const nearby: StudentPose[] = [];
+    if (camera && this.limit) {
+      camera.updateMatrixWorld();
+      this.frustum.setFromProjectionMatrix(this.M.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    }
     const { M, B, L } = this;
     const ms = this.meshes;
     this.r.groups.forEach((g, gi) => {
@@ -151,6 +180,14 @@ export class Crowd {
         const bob = moving ? Math.abs(Math.cos(ph)) * 0.035 : 0;
         const s = selected >= 0 && selected !== gi && dim ? 0 : 1;
         if (!s) { for (const m of Object.values(ms)) m.setMatrixAt(idx, this.Z); continue; }
+        if (camera && this.limit && base[1] + 1.75 <= this.ceiling) {
+          const center = this.bounds.center.set(base[0], base[1] + .85, base[2]);
+          const distance = center.distanceToSquared(camera.position);
+          if (distance < 14 * 14 && this.frustum.intersectsSphere(this.bounds)) {
+            nearby.push({ index: idx, distance, base, yaw,
+              cycle: moving && !reduce ? (tt - g.dep) * pace + this.phase[idx] * .19 : null });   // 걸은 거리(m)
+          }
+        }
         B.compose(new THREE.Vector3(base[0], base[1] + bob, base[2]), this.q.setFromAxisAngle(this.up, yaw), new THREE.Vector3(1, 1, 1));
         for (const n of ['torso', 'hips', 'head', 'neck', 'hair', 'bag']) ms[n].setMatrixAt(idx, B);
         const limb = (n: string, x: number, y: number, ang: number) => {
@@ -163,13 +200,27 @@ export class Crowd {
         limb('armR', -0.235, 1.4, sw * 0.38); limb('handR', -0.235, 1.4, sw * 0.38);
       }
     });
+    if (nearby.length && !this.requested) void this.loadDetail();
+    // 상세 모델을 그리는 동안 한 프레임이 계속 45ms(약 22fps)보다 길면 3초 뒤 꺼서 기존 학생으로 돌아간다
+    const now = performance.now(), dt = this.lastFrame ? now - this.lastFrame : 0; this.lastFrame = now;
+    if (this.walkers && nearby.length && dt > 0 && dt < 500) {
+      this.slowMs = dt > 45 ? this.slowMs + dt : Math.max(0, this.slowMs - dt);
+      if (this.slowMs > 3000) { this.limit = 0; nearby.length = 0; console.info('Detail students off: slow frames'); }
+    }
+    if (this.walkers) {
+      nearby.sort((a, b) => a.distance - b.distance);
+      nearby.length = Math.min(nearby.length, this.limit);
+      this.walkers.draw(this.group, nearby);
+      // 상세 모델에는 가방이 없으므로 네모 가방도 같이 숨긴다 (몸과 안 맞아 떠 보이던 문제)
+      for (const { index } of nearby) for (const m of Object.values(ms)) m.setMatrixAt(index, this.Z);
+    }
     for (const m of Object.values(ms)) m.instanceMatrix.needsUpdate = true;
   }
 
   /** 층 보기: 그 층보다 위에 있는 학생은 숨긴다 */
-  set maxY(y: number) { for (const m of Object.values(this.meshes)) (m.material as THREE.MeshStandardMaterial).clippingPlanes = Number.isFinite(y) ? [new THREE.Plane(new THREE.Vector3(0, -1, 0), y)] : []; }
+  set maxY(y: number) { this.ceiling = y; for (const m of Object.values(this.meshes)) (m.material as THREE.MeshStandardMaterial).clippingPlanes = Number.isFinite(y) ? [new THREE.Plane(new THREE.Vector3(0, -1, 0), y)] : []; }
 
-  dispose() { for (const m of Object.values(this.meshes)) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); m.dispose(); } }
+  dispose() { this.disposed = true; this.walkers?.dispose(); for (const m of Object.values(this.meshes)) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); m.dispose(); } }
 }
 
 /** 계단실 안 경로: 아래층 계단 노드 → 첫 줄 계단 → 층참 → 돌아서 둘째 줄 → 위층 계단 노드 */

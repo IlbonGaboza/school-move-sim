@@ -91,7 +91,7 @@ export function Scene3D() {
 
     // 학생
     const colors = groupColors(r.groups.map(g => g.id)).map(c => new THREE.Color(c));
-    const crowd = new Crowd(r, plan, colors);
+    const crowd = new Crowd(r, plan, colors, renderer);
     scene.add(crowd.group);
 
     // 이름표 (단면·층별 보기에서만)
@@ -219,7 +219,6 @@ export function Scene3D() {
         }
       }
       const selIdx = r.groups.findIndex(g => g.id === s.selectedGroup);
-      crowd.update(time, s.playing && !reduce, selIdx, false);
 
       // 지금까지 만난 곳 → 바닥 색
       const maxY = typeof curMode === 'number' ? plan.floorY(curMode) + 2.6 : Infinity;
@@ -260,6 +259,8 @@ export function Scene3D() {
         controls.target.lerp(goalT, a); camera.position.lerp(goalP, a);
       }
       controls.update();
+      const near = !analysisOn && curMode !== 'outside' && controls.getDistance() < 16;
+      crowd.update(time, s.playing && !reduce, selIdx, false, near ? camera : null, reduce);
       renderer.render(scene, camera);
 
       const b = bubble.current;
