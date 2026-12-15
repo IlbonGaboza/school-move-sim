@@ -1,8 +1,9 @@
-// 분석 리포트: 층별 평면도 히트맵 + 핵심 숫자 + 그래프. 3D 재생이 끝난 뒤 보는 '결과 화면'.
-import { useMemo, useState } from 'react';
+// 분석 리포트: 그림 중심으로 내려 읽는 페이지. 그림 하나 → 그 아래 '자료 해석'(결과에서 계산한 문장) 순서로 6개.
+import { useMemo, useState, type ReactNode } from 'react';
 import { encountersOf, useStore } from '../store';
 import { useT } from '../hooks';
-import { makeLayout, nodeLabel, placeName } from '../lib/geometry';
+import { fmtTime, makeLayout, nodeLabel, placeName } from '../lib/geometry';
+import { reportText, type ReportFacts } from '../lib/reportText';
 import type { SimResult } from '../types';
 
 type Metric = 'pass' | 'meet' | 'peak';
@@ -12,6 +13,8 @@ function heatColor(v: number) {
   const a = STOPS[i], b = STOPS[i + 1], h = (s: string, k: number) => parseInt(s.slice(1 + k * 2, 3 + k * 2), 16);
   return `rgb(${[0, 1, 2].map(k => Math.round(h(a, k) + (h(b, k) - h(a, k)) * f)).join(',')})`;
 }
+// 행렬 칸: 칠판 초록 한 가지 색의 진하기 (적음 → 많음)
+const greens = (v: number) => `rgb(${Math.round(232 - 201 * v)},${Math.round(242 - 165 * v)},${Math.round(236 - 173 * v)})`;
 
 function cellValues(r: SimResult, m: Metric): Map<string, number> {
   const out = new Map<string, number>();
@@ -21,154 +24,217 @@ function cellValues(r: SimResult, m: Metric): Map<string, number> {
   return out;
 }
 
+function Figure({ n, title, sub, children, interp, label, tools }: { n: number; title: string; sub: string; children: ReactNode; interp: string[]; label: string; tools?: ReactNode }) {
+  return (
+    <figure className="fig">
+      <div className="fig-head">
+        <div><h3><i>{n}</i>{title}</h3><p>{sub}</p></div>
+        {tools}
+      </div>
+      <div className="fig-body">{children}</div>
+      <figcaption className="fig-interp">
+        <b>{label}</b>
+        <ul>{interp.filter(Boolean).map(s => <li key={s}>{s}</li>)}</ul>
+      </figcaption>
+    </figure>
+  );
+}
+
 export function Report() {
   const t = useT();
   const { result: r, lang, seek, setPage } = useStore();
-  // 리포트 지도는 세로로 긴 칸에 들어가니 층을 위아래로 쌓는다
-  const L = useMemo(() => (r ? makeLayout(r, 'stack') : null), [r]);
-  // 첫 번째 답 카드(가장 많이 엇갈리는 곳)와 같은 지표로 시작
+  const rt = reportText[lang];
+  const L = useMemo(() => (r ? makeLayout(r) : null), [r]);
   const [metric, setMetric] = useState<Metric>('meet');
   const [floor, setFloor] = useState<number | 'all'>('all');
 
-  const data = useMemo(() => {
+  const d = useMemo(() => {
     if (!r || !L) return null;
     const name = (cid: string) => placeName(r, L, cid, t, lang);
-    const size = new Map(r.groups.map(g => [g.id, g.size]));
-    const movers = r.groups.reduce((a, g) => a + g.size, 0);
     const encs = encountersOf(r);
-    const peak = Math.max(0, ...Object.values(r.cell_peaks || {}).map(v => v[0]));
-    // 시간대별 이동 중인 학생
-    const nb = Math.min(36, r.frames.length), per = r.frames.length / nb;
-    const bins = Array.from({ length: nb }, (_, i) => {
-      const s0 = Math.floor(i * per), s1 = Math.max(s0 + 1, Math.floor((i + 1) * per));
-      let mx = 0;
-      for (let s = s0; s < s1 && s < r.frames.length; s++) mx = Math.max(mx, r.frames[s].reduce((a, [gi]) => a + r.groups[gi].size, 0));
-      const t0 = s0 * r.time.dt, t1 = s1 * r.time.dt;
-      return { n: mx, hot: encs.some(e => e.time_start >= t0 && e.time_start < t1), t0 };
-    });
-    // 장소별 지나간 인원 (같은 이름의 칸들 중 최댓값)
+    const movers = r.groups.reduce((a, g) => a + g.size, 0);
+    const label = (id: string) => { const n = L.node.get(id); return n ? nodeLabel(n, lang) : id; };
+    // 시간: 1초 간격 이동 중 학생 수
+    const series = r.frames.map((fr, s) => ({ t: s * r.time.dt, n: fr.reduce((a, [gi]) => a + r.groups[gi].size, 0) }));
+    const mp = series.reduce((a, b) => (b.n > a.n ? b : a), { t: 0, n: 0 });
+    const endTime = Math.max(...r.groups.map(g => g.arrival));
+    const earlyWindow = 30, earlyEnc = encs.filter(e => e.time_start < earlyWindow).length;
+    // 장소
     const places = new Map<string, number>();
     for (const c of r.cell_summary) { const p = name(c.cell_id); places.set(p, Math.max(places.get(p) || 0, Number(c.people_passed))); }
-    const topPlaces = [...places].sort((a, b) => b[1] - a[1]).slice(0, 6);
-    // 계단별 이용 인원
-    const stairs = r.building.stairs.map(s => {
-      const ids = new Set(s.node_ids);
-      return { label: lang === 'ja' ? s.label_ja : s.label, n: r.groups.filter(g => g.path.some(p => ids.has(p))).reduce((a, g) => a + g.size, 0) };
-    });
-    // 층별 이동 인원 (그 층을 지나간 반의 인원)
-    const floors = [...new Set(r.building.nodes.map(n => n.floor))].sort((a, b) => b - a).map(f => ({
-      f, n: r.groups.filter(g => g.path.some(p => L.node.get(p)!.floor === f)).reduce((a, g) => a + g.size, 0),
-    }));
-    return { name, size, movers, encs, peak, bins, topPlaces, stairs, floors };
+    const topPlaces = [...places].sort((a, b) => b[1] - a[1]).slice(0, 10);
+    // 층별 엇갈림
+    const perFloor = new Map<number, number>();
+    for (const e of encs) { const c = r.building.cells[e.cell_id]; if (c) perFloor.set(c[2], (perFloor.get(c[2]) || 0) + 1); }
+    const mf = [...perFloor].sort((a, b) => b[1] - a[1])[0];
+    // 계단
+    const stairs = r.building.stairs.map(s => { const ids = new Set(s.node_ids); return { label: lang === 'ja' ? s.label_ja : s.label, n: r.groups.filter(g => g.path.some(p => ids.has(p))).reduce((a, g) => a + g.size, 0) }; });
+    // 반별 이동
+    const travel = r.groups.map(g => ({ id: g.id, route: `${label(g.origin)} → ${label(g.dest)}`, dep: g.dep, dur: g.arrival - g.dep, arr: g.arrival,
+      hits: encs.filter(e => e.group_a === g.id || e.group_b === g.id).map(e => e.time_start) }));
+    // 반 짝
+    const pm = new Map<string, { a: string; b: string; n: number; people: number }>();
+    for (const e of encs) { const [a, b] = [e.group_a, e.group_b].sort(), k = a + '|' + b; const v = pm.get(k) || { a, b, n: 0, people: e.people }; v.n++; pm.set(k, v); }
+    const pairs = [...pm.values()].sort((x, y) => y.n - x.n);
+    const peaks = Object.entries(r.cell_peaks || {}).filter(([, v]) => (v[2] ?? 2) >= 2).sort((a, b) => b[1][0] - a[1][0])[0];
+    const facts: ReportFacts = {
+      movers, groups: r.groups.length, encs: encs.length,
+      peakPlace: peaks ? { name: name(peaks[0]), n: peaks[1][0], time: peaks[1][1] } : undefined,
+      topPlaces, meetFloor: mf ? { floor: t.floor(mf[0]), n: mf[1] } : undefined,
+      movingPeak: mp, endTime, earlyEnc, earlyWindow, stairs, travel, pairs,
+    };
+    return { facts, series, travel, pairs, topPlaces, stairs, encs, movers, endTime };
   }, [r, L, t, lang]);
 
-  if (!r || !L || !data) return null;
+  if (!r || !L || !d) return null;
+  const f = d.facts;
+  const go = (time: number) => { seek(time); setPage('play'); };
+
+  // ── 그림 1: 히트맵
   const vals = cellValues(r, metric), vmax = Math.max(1, ...vals.values());
   const shown = floor === 'all' ? L.floors : [floor];
-  const top = Math.min(...shown.map(f => L.bands.get(f)!.top));
-  const bottom = Math.max(...shown.map(f => { const b = L.bands.get(f)!; return b.top + b.h; }));
-  const left = Math.min(...shown.map(f => L.bands.get(f)!.left)), right = Math.max(...shown.map(f => L.bands.get(f)!.left + L.bandW));
-  const maxBin = Math.max(1, ...data.bins.map(b => b.n));
+  const top = Math.min(...shown.map(x => L.bands.get(x)!.top)), bottom = Math.max(...shown.map(x => { const b = L.bands.get(x)!; return b.top + b.h; }));
+  const left = Math.min(...shown.map(x => L.bands.get(x)!.left)), right = Math.max(...shown.map(x => L.bands.get(x)!.left + L.bandW));
+
+  // ── 그림 2: 시간 그래프 (영역 + 엇갈림 점)
+  const W = 1000, H = 220, P = { l: 44, r: 12, t: 12, b: 28 };
+  const tMax = Math.max(1, r.time.duration), nMax = Math.max(1, ...d.series.map(s => s.n));
+  const X = (tt: number) => P.l + (tt / tMax) * (W - P.l - P.r), Y = (n: number) => H - P.b - (n / nMax) * (H - P.t - P.b);
+  const area = `M${X(0)} ${Y(0)} ` + d.series.map(s => `L${X(s.t)} ${Y(s.n)}`).join(' ') + ` L${X(d.series[d.series.length - 1]?.t || 0)} ${Y(0)} Z`;
+  const ticks = [0, 0.25, 0.5, 0.75, 1].map(k => Math.round(tMax * k));
+
+  // ── 그림 5: 반별 막대
+  const tr = [...d.travel].sort((a, b) => a.dep - b.dep || b.dur - a.dur);
+  const rowH = 22, GH = tr.length * rowH + 30, GL = 210;
+  const GX = (tt: number) => GL + (tt / Math.max(1, d.endTime)) * (W - GL - 16);
+
+  // ── 그림 6: 반 짝 행렬
+  const ids = r.groups.map(g => g.id), pmx = new Map(d.pairs.map(p => [p.a + '|' + p.b, p.n])), pmax = Math.max(1, ...d.pairs.map(p => p.n));
+  const cs = Math.min(30, Math.floor(560 / Math.max(1, ids.length)));
+
+  const stairTot = Math.max(1, d.stairs.reduce((a, s) => a + s.n, 0)), stairMax = Math.max(1, ...d.stairs.map(s => s.n));
 
   return (
-    <section className="report page-in">
-      <div className="sec-head"><h2 className="big">{t.repTitle}</h2></div>
-      <div className="rep-grid">
-        <div className="card rep-map">
-          <div className="rep-bar">
-            <div className="chips" role="group">
-              {([['pass', t.hmPass], ['meet', t.hmMeet], ['peak', t.hmPeak]] as [Metric, string][]).map(([k, l]) => (
-                <button key={k} aria-pressed={metric === k} onClick={() => setMetric(k)}>{l}</button>
-              ))}
-            </div>
-            <div className="chips" role="group">
-              <button aria-pressed={floor === 'all'} onClick={() => setFloor('all')}>{t.allFloors}</button>
-              {L.floors.map(f => <button key={f} aria-pressed={floor === f} onClick={() => setFloor(f)}>{t.floor(f)}</button>)}
-            </div>
-          </div>
-          <svg className="heatmap" viewBox={`${left} ${top} ${right - left} ${bottom - top}`} role="img" aria-label={t.repTitle}>
-            <defs><filter id="hm-blur" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="2.2" /></filter></defs>
-            {shown.map(f => { const b = L.bands.get(f)!; return (
-              <g key={f}>
-                <rect x={b.left} y={b.top} width={L.bandW} height={b.h} fill="#fff" stroke="#d6dfeb" strokeWidth={0.3} />
-                <text x={b.left + 2.5} y={b.top + 5.5} className="hm-floor">{t.floor(f)}</text>
-              </g>); })}
-            {r.building.edges.map(e => {
-              const A = L.node.get(e.a)!, B = L.node.get(e.b)!;
-              if (A.floor !== B.floor || !shown.includes(A.floor)) return null;
-              const [ax, ay] = L.PN(e.a), [bx, by] = L.PN(e.b);
-              return <line key={e.id} x1={ax} y1={ay} x2={bx} y2={by} className="hm-corr" />;
-            })}
-            <g filter="url(#hm-blur)" opacity={0.85}>
-              {[...vals].sort((a, b) => a[1] - b[1]).map(([cid, v]) => {
-                const c = r.building.cells[cid]; if (!c || !shown.includes(c[2])) return null;
-                const e = r.building.edges.find(x => x.id === c[0])!, A = L.node.get(e.a)!, B = L.node.get(e.b)!;
-                if (A.floor !== B.floor) return null; // 계단 경사 구간은 층 사이라 평면도에는 그리지 않음
-                const [ax, ay] = L.PN(e.a), [bx, by] = L.PN(e.b), k = (c[1] + 0.5) / e.n;
-                const x = ax + (bx - ax) * k, y = ay + (by - ay) * k, rel = v / vmax;
-                return <circle key={cid} cx={x} cy={y} r={2.2 + 2.4 * rel} fill={heatColor(rel)} opacity={0.35 + 0.6 * rel} />;
-              })}
-            </g>
-            {r.building.nodes.filter(n => shown.includes(n.floor) && n.type !== 'corridor').map(n => {
-              const [x, y] = L.PN(n.id);
-              if (n.type === 'stairs') return <rect key={n.id} x={x - 1.6} y={y - 1.6} width={3.2} height={3.2} rx={0.4} fill="#f0a830" />;
-              const sp = n.type !== 'classroom', w = sp ? 11 : 8, lab = nodeLabel(n, lang);
-              return (<g key={n.id}><rect x={x - w / 2} y={y - 2.4} width={w} height={4.8} rx={0.5} className="hm-room" />
-                <text x={x} y={y + 0.9} className="hm-lab">{sp ? lab : lab.split(' ')[0]}</text></g>);
-            })}
-          </svg>
-          <div className="scale" style={{ marginTop: 8 }}>
-            <i /><span><em>{t.few}</em><em>{t.many} ({metric === 'meet' ? t.times(vmax) : `${vmax}${t.people}`})</em></span>
-          </div>
-        </div>
+    <section className="report long page-in">
+      <header className="rep-head">
+        <h2 className="big">{t.repTitle}</h2>
+        <p className="rep-lead">{rt.summary(f)}</p>
+        <dl className="rep-kpis">
+          <div><dt>{t.kMovers}</dt><dd>{d.movers}{rt.people}</dd></div>
+          <div><dt>{t.kMeets}</dt><dd>{d.encs.length}</dd></div>
+          <div><dt>{t.kPeak}</dt><dd>{f.peakPlace ? `${f.peakPlace.n}${rt.people}` : '–'}</dd></div>
+          <div><dt>{t.mLate}</dt><dd>{fmtTime(d.endTime)}</dd></div>
+        </dl>
+      </header>
 
-        <div className="rep-side">
-          <div className="card kpis">
-            <div><b>{data.movers}</b><span>{t.kMovers}</span></div>
-            <div><b>{data.encs.length}</b><span>{t.kMeets}</span></div>
-            <div><b>{data.peak}</b><span>{t.kPeak}</span></div>
+      <Figure n={1} title={rt.f1} sub={rt.f1s} label={rt.interp} interp={rt.i1(f)} tools={
+        <div className="fig-tools">
+          <div className="chips" role="group">
+            {([['pass', t.hmPass], ['meet', t.hmMeet], ['peak', t.hmPeak]] as [Metric, string][]).map(([k, l]) => (
+              <button key={k} aria-pressed={metric === k} onClick={() => setMetric(k)}>{l}</button>))}
           </div>
-          <div className="card chart">
-            <h3>{t.cTime}<small>{t.cTimeNote}</small></h3>
-            <div className="vchart">
-            <div className="yaxis">{[1, 0.5, 0].map(k => <span key={k}>{Math.round(maxBin * k)}{t.people}</span>)}</div>
-            <div className="vbars">
-              {[0.5, 1].map(k => <hr key={k} style={{ bottom: `${k * 100}%` }} />)}
-              {data.bins.map((b, i) => (
-                <div key={i} title={`${Math.round(b.t0)}${t.sec}: ${b.n}${t.people}`} onClick={() => { seek(b.t0); setPage('play'); }} style={{ cursor: 'pointer' }}>
-                  <i className={b.hot ? 'hot' : ''} style={{ height: `${(b.n / maxBin) * 100}%` }} />
-                </div>
-              ))}
-            </div>
-            </div>
-            <div className="vaxis"><span>0{t.sec}</span><span>{Math.round(r.time.duration / 2)}{t.sec}</span><span>{Math.round(r.time.duration)}{t.sec}</span></div>
+          <div className="chips" role="group">
+            <button aria-pressed={floor === 'all'} onClick={() => setFloor('all')}>{t.allFloors}</button>
+            {[...L.floors].reverse().map(x => <button key={x} aria-pressed={floor === x} onClick={() => setFloor(x)}>{t.floor(x)}</button>)}
           </div>
-          <details className="assume">
-            <summary>{t.assumeTitle}</summary>
-            <ul>{t.assume.map(a => <li key={a}>{a}</li>)}</ul>
-          </details>
+        </div>}>
+        <svg className="heatmap" viewBox={`${left} ${top} ${right - left} ${bottom - top}`} role="img" aria-label={rt.f1}>
+          <defs><filter id="hm-blur" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="2.2" /></filter></defs>
+          {shown.map(x => { const b = L.bands.get(x)!; return (
+            <g key={x}><rect x={b.left} y={b.top} width={L.bandW} height={b.h} fill="#fff" stroke="#d6dfeb" strokeWidth={0.3} />
+              <text x={b.left + 2.5} y={b.top + 5.5} className="hm-floor">{t.floor(x)}</text></g>); })}
+          {r.building.edges.map(e => {
+            const A = L.node.get(e.a)!, B = L.node.get(e.b)!;
+            if (A.floor !== B.floor || !shown.includes(A.floor)) return null;
+            const [ax, ay] = L.PN(e.a), [bx, by] = L.PN(e.b);
+            return <line key={e.id} x1={ax} y1={ay} x2={bx} y2={by} className="hm-corr" />;
+          })}
+          <g filter="url(#hm-blur)" opacity={0.85}>
+            {[...vals].sort((a, b) => a[1] - b[1]).map(([cid, v]) => {
+              const c = r.building.cells[cid]; if (!c || !shown.includes(c[2])) return null;
+              const e = r.building.edges.find(x => x.id === c[0])!, A = L.node.get(e.a)!, B = L.node.get(e.b)!;
+              if (A.floor !== B.floor) return null;
+              const [ax, ay] = L.PN(e.a), [bx, by] = L.PN(e.b), k = (c[1] + 0.5) / e.n;
+              const rel = v / vmax;
+              return <circle key={cid} cx={ax + (bx - ax) * k} cy={ay + (by - ay) * k} r={2.2 + 2.4 * rel} fill={heatColor(rel)} opacity={0.35 + 0.6 * rel} />;
+            })}
+          </g>
+          {r.building.nodes.filter(n => shown.includes(n.floor) && n.type !== 'corridor').map(n => {
+            const [x, y] = L.PN(n.id);
+            if (n.type === 'stairs') return <rect key={n.id} x={x - 1.6} y={y - 1.6} width={3.2} height={3.2} rx={0.4} fill="#e39a2b" />;
+            const sp = n.type !== 'classroom', w = sp ? 11 : 8, lab = nodeLabel(n, lang);
+            return (<g key={n.id}><rect x={x - w / 2} y={y - 2.4} width={w} height={4.8} rx={0.5} className="hm-room" />
+              <text x={x} y={y + 0.9} className="hm-lab">{sp ? lab : lab.split(' ')[0]}</text></g>);
+          })}
+        </svg>
+        <div className="scale"><i /><span><em>{t.few}</em><em>{t.many} ({metric === 'meet' ? t.times(vmax) : `${vmax}${t.people}`})</em></span></div>
+      </Figure>
+
+      <Figure n={2} title={rt.f2} sub={rt.f2s} label={rt.interp} interp={rt.i2(f)}>
+        <svg className="chart-svg" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={rt.f2}>
+          {[0, 0.5, 1].map(k => <g key={k}><line x1={P.l} x2={W - P.r} y1={Y(nMax * k)} y2={Y(nMax * k)} className="grid" /><text x={P.l - 6} y={Y(nMax * k) + 4} className="ax ax-y">{Math.round(nMax * k)}</text></g>)}
+          {ticks.map(k => <text key={k} x={X(k)} y={H - 8} className="ax">{fmtTime(k)}</text>)}
+          <path d={area} className="area" />
+          <path d={d.series.map((s, i) => `${i ? 'L' : 'M'}${X(s.t)} ${Y(s.n)}`).join(' ')} className="line" />
+          {d.encs.map(e => (
+            <circle key={e.encounter_id} cx={X(e.time_start)} cy={H - P.b - 6} r={5} className="hit" onClick={() => go(e.time_start)}>
+              <title>{`${fmtTime(e.time_start)} · ${e.group_a}–${e.group_b} · ${e.people}${rt.people}`}</title>
+            </circle>))}
+          <line x1={X(f.movingPeak.t)} x2={X(f.movingPeak.t)} y1={P.t} y2={H - P.b} className="mark" />
+          <text x={X(f.movingPeak.t) + 6} y={P.t + 12} className="ax ax-l">{fmtTime(f.movingPeak.t)} · {f.movingPeak.n}{rt.people}</text>
+        </svg>
+      </Figure>
+
+      <Figure n={3} title={rt.f3} sub={rt.f3s} label={rt.interp} interp={rt.i3(f)}>
+        <div className="hbars">
+          {d.topPlaces.map(([p, n], i) => (
+            <div className="hrow" key={p}><span>{i + 1}. {p}</span><div className="bar"><i style={{ width: `${(n / d.topPlaces[0][1]) * 100}%` }} /></div><b>{n}{rt.people}</b></div>
+          ))}
         </div>
-        <div className="rep-side">
-          <div className="card chart">
-            <h3>{t.cPlaces}</h3>
-            {data.topPlaces.map(([p, n]) => (
-              <div className="hbar" key={p}><span>{p}</span><div className="bar"><i style={{ width: `${(n / data.topPlaces[0][1]) * 100}%`, background: heatColor(n / data.topPlaces[0][1]) }} /></div><b>{n}{t.people}</b></div>
-            ))}
-          </div>
-          <div className="card chart">
-            <h3>{t.cStairs}</h3>
-            {data.stairs.map(s => (
-              <div className="hbar" key={s.label}><span>{s.label}</span><div className="bar"><i style={{ width: `${(s.n / Math.max(1, data.movers)) * 100}%`, background: '#f0a830' }} /></div>
-                <b>{s.n}{t.people}</b></div>
-            ))}
-            <h3 style={{ marginTop: 12 }}>{t.cFloors}</h3>
-            {data.floors.map(f => (
-              <div className="hbar" key={f.f}><span>{t.floor(f.f)}</span><div className="bar"><i style={{ width: `${(f.n / Math.max(1, data.movers)) * 100}%`, background: '#8f7bff' }} /></div>
-                <b>{f.n}{t.people}</b></div>
-            ))}
-          </div>
+      </Figure>
+
+      <Figure n={4} title={rt.f4} sub={rt.f4s} label={rt.interp} interp={rt.i4(f)}>
+        <div className="hbars">
+          {[...d.stairs].sort((a, b) => b.n - a.n).map(s => (
+            <div className="hrow" key={s.label}><span>{s.label}</span><div className="bar"><i className="st" style={{ width: `${(s.n / stairMax) * 100}%` }} /></div>
+              <b>{s.n}{rt.people} <small>{Math.round((s.n / stairTot) * 100)}%</small></b></div>
+          ))}
         </div>
-      </div>
+      </Figure>
+
+      <Figure n={5} title={rt.f5} sub={rt.f5s} label={rt.interp} interp={rt.i5(f)}>
+        <svg className="chart-svg" viewBox={`0 0 ${W} ${GH}`} role="img" aria-label={rt.f5}>
+          {[0, 0.25, 0.5, 0.75, 1].map(k => { const tt = d.endTime * k; return <g key={k}><line x1={GX(tt)} x2={GX(tt)} y1={0} y2={GH - 24} className="grid" /><text x={GX(tt)} y={GH - 8} className="ax">{fmtTime(tt)}</text></g>; })}
+          {tr.map((g, i) => (
+            <g key={g.id} transform={`translate(0 ${i * rowH + 4})`}>
+              <text x={8} y={14} className="ax ax-l"><tspan className="gid">{g.id}</tspan> {g.route}</text>
+              <rect x={GX(g.dep)} y={4} width={Math.max(2, GX(g.dep + g.dur) - GX(g.dep))} height={12} rx={3} className="gbar"><title>{`${g.id} ${g.route}: ${fmtTime(g.dep)} → ${fmtTime(g.dep + g.dur)} (${Math.round(g.dur)}s)`}</title></rect>
+              {g.hits.map((h, k) => <circle key={k} cx={GX(h)} cy={10} r={4} className="hit" onClick={() => go(h)}><title>{fmtTime(h)}</title></circle>)}
+            </g>))}
+        </svg>
+      </Figure>
+
+      <Figure n={6} title={rt.f6} sub={rt.f6s} label={rt.interp} interp={rt.i6(f)}>
+        <div className="matrix-wrap">
+          <svg className="matrix" viewBox={`0 0 ${60 + ids.length * cs} ${60 + ids.length * cs}`} style={{ maxWidth: 60 + ids.length * cs * 1.6 }} role="img" aria-label={rt.f6}>
+            {ids.map((id, i) => <g key={id}>
+              <text x={56} y={60 + i * cs + cs * 0.65} className="ax ax-y">{id}</text>
+              <text transform={`translate(${60 + i * cs + cs * 0.6} 56) rotate(-60)`} className="ax ax-l">{id}</text>
+            </g>)}
+            {ids.map((a, i) => ids.map((b, j) => {
+              if (i === j) return <rect key={a + b} x={60 + j * cs} y={60 + i * cs} width={cs - 2} height={cs - 2} fill="#f1f3f2" />;
+              const k = [a, b].sort().join('|'), v = pmx.get(k) || 0;
+              return <rect key={a + b} x={60 + j * cs} y={60 + i * cs} width={cs - 2} height={cs - 2} rx={2} fill={v ? greens(v / pmax) : '#f6f8f7'}>
+                <title>{`${a}–${b}: ${v}`}</title></rect>;
+            }))}
+          </svg>
+        </div>
+      </Figure>
+
+      <details className="assume">
+        <summary>{t.assumeTitle}</summary>
+        <ul>{t.assume.map(a => <li key={a}>{a}</li>)}</ul>
+      </details>
     </section>
   );
 }

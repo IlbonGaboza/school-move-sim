@@ -1,6 +1,7 @@
 import { useStore, type Page } from '../store';
 import { useT } from '../hooks';
 import { Logo } from './Icons';
+import { homeText } from '../home/text';
 
 /** 머리글 한 줄: 로고 · 화면 고르기(시뮬레이션 / 분석 리포트 / 해결책 실험) · 언어. 한 화면에는 한 기능만 보인다. */
 export function Header() {
@@ -12,10 +13,11 @@ export function Header() {
   return (
     <header className="hdr">
       <div className="hdr-in">
-        <div className="brand">
+        {/* 로고를 누르면 홈 화면 */}
+        <button className="brand" onClick={() => setPage('home')} aria-label={homeText[lang].home} aria-current={page === 'home' ? 'page' : undefined}>
           <Logo />
           <h1 title={t.sub}>{t.title}</h1>
-        </div>
+        </button>
         {result && (
           <nav className="nav" aria-label={t.navLabel}>
             {pages.map(([k, l], i) => (
