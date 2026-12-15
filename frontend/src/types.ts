@@ -9,8 +9,8 @@ export interface GroupInfo {
   path: string[]; length: number; arrival: number; tie_count: number;
 }
 export interface CellEvent {
-  event_id: string; mode: MergeMode; cell_id: string; edge_id: string; floor: number; x: string; y: string;
-  group_a: string; group_b: string; time_start: string; time_end: string; overlap_seconds: string; gap_seconds: string; people: number;
+  event_id: string; mode: MergeMode; cell_id: string; edge_id: string; floor: number; x: number; y: number;
+  group_a: string; group_b: string; time_start: number; time_end: number; overlap_seconds: number; gap_seconds: number; people: number;
 }
 export interface Encounter {
   encounter_id: string; group_a: string; group_b: string; time_start: number; time_end: number;
@@ -22,7 +22,7 @@ export type Frame = [number, string, string, number][];
 export interface SimResult {
   run: { scenario: string; scenario_params: Scenario; config: Record<string, any>; model_version: string; warnings: string[]; issues: Issue[] };
   building: {
-    floors: Record<string, string>[]; nodes: NodeInfo[]; edges: EdgeInfo[];
+    floors: Record<string, string | number>[]; nodes: NodeInfo[]; edges: EdgeInfo[];
     cells: Record<string, [string, number, number, number, number]>; stairs: StairSide[];
   };
   groups: GroupInfo[];

@@ -19,8 +19,11 @@ async function call<T>(path: string, body?: unknown): Promise<T> {
 
 export interface RunBody { data?: InputData | null; config?: Record<string, any>; scenario?: Scenario; scenario_name?: string }
 
+let samplePromise: Promise<Sample> | null = null;
+
 export const api = {
-  sample: () => call<Sample>('/api/sample'),
+  // 예시 데이터는 바뀌지 않으니 한 번만 받아 같이 쓴다 (실패하면 다음에 다시 시도)
+  sample: () => (samplePromise ??= call<Sample>('/api/sample').catch(e => { samplePromise = null; throw e; })),
   validate: (data: InputData) => call<{ ok: boolean; issues: Issue[] }>('/api/validate', data),
   simulate: (body: RunBody) => call<SimResult>('/api/simulate', { ...body, data: body.data ?? undefined }),
   async exportZip(body: RunBody): Promise<Blob> {

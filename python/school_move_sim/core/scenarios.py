@@ -3,7 +3,7 @@
 지원하는 조건
   speed_factor   : 모든 그룹의 걷는 속도 배율 (예 0.75, 1.25)
   departure      : plan(예정대로) | same(모두 0초에 동시 출발)
-                   | split(반 안에서 나눠 나감: 종 치자마자 / 쉬는 시간 중간 / 다음 종 직전에 도착하도록)
+                   | split(반 안에서 나눠 나감: groups.csv 출발 시각 / 쉬는 시간 중간 / 다음 종 직전에 도착하도록)
   split          : split 일 때 비율 {"early": 0.4, "middle": 0.4, "late": 0.2}
   break_seconds  : 쉬는 시간 길이 (기본 600초 = 10분). middle 은 그 절반에 출발, late 는 종 치기 late_margin 초 전에 도착
   late_margin    : 기본 15초
@@ -88,15 +88,19 @@ def split_group(g: dict, shares: dict, brk: float, margin: float) -> list[dict]:
         size = int(float(g.get("group_size") or 0))
     except ValueError:
         size = 0
+    try:   # groups.csv 의 출발 시각을 기준으로 삼는다 (일찍 = 그 시각, 중간 = 그 시각과 쉬는 시간 중간 중 늦은 쪽)
+        base = max(0.0, float(g.get("departure_time") or 0))
+    except ValueError:
+        base = 0.0
     out = []
     for k, n in split_counts(size, shares).items():
         if n <= 0:
             continue
         sub = {**g, "group_id": g['group_id'] + '-' + str({'early': 1, 'middle': 2, 'late': 3}[k]), "group_size": str(n)}
         if k == "early":
-            sub["departure_time"], sub["arrive_by"] = "0", ""
+            sub["departure_time"], sub["arrive_by"] = repr(base), ""
         elif k == "middle":
-            sub["departure_time"], sub["arrive_by"] = repr(brk / 2), ""
+            sub["departure_time"], sub["arrive_by"] = repr(max(base, brk / 2)), ""
         else:
             sub["departure_time"], sub["arrive_by"] = "", repr(brk - margin)
         out.append(sub)

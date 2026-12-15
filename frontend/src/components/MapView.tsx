@@ -34,8 +34,8 @@ export function MapView() {
       <g>
         {L.floors.map(f => { const b = L.bands.get(f)!; return (
           <g key={f}>
-            <rect x={0} y={b.top} width={L.W} height={b.h} rx={2} className="band" />
-            <text x={2.5} y={b.top + 6} className="floor-label">{t.floor(f)}</text>
+            <rect x={b.left} y={b.top} width={L.bandW} height={b.h} rx={2} className="band" />
+            <text x={b.left + 2.5} y={b.top + 6} className="floor-label">{t.floor(f)}</text>
           </g>); })}
         {r.building.edges.map(e => {
           const A = L.node.get(e.a)!, B = L.node.get(e.b)!, [ax, ay] = L.PN(e.a), [bx, by] = L.PN(e.b);

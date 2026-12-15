@@ -3,7 +3,8 @@ import { useStore } from './store';
 import { useT } from './hooks';
 import { Footer, Header } from './components/Header';
 import { Insights } from './components/Insights';
-import { OptionPanel } from './components/Options';
+import { OptionPanel, useOptionDefs } from './components/Options';
+import { EASY0 } from './store';
 import { Clock } from './components/Icons';
 import { fmtTime } from './lib/geometry';
 import { MapView } from './components/MapView';
@@ -19,14 +20,18 @@ const Scene3D = lazy(() => import('./components/Scene3D'));
 /** 화면 1: 시뮬레이션 재생. 왼쪽 큰 무대 + 오른쪽 질문과 답 카드. */
 function PlayPage({ shown, can3d }: { shown: '2d' | '3d'; can3d: boolean }) {
   const t = useT();
-  const { result, time, setView, finished, setPage, mode } = useStore();
+  const { result, time, setView, finished, setPage, mode, easy } = useStore();
+  const defs = useOptionDefs();
   if (!result) return null;
+  // 처음 조건과 다른 것만 짧게: 지금 화면이 어떤 조건의 결과인지 무대 위에 표시
+  const cond = defs.filter(([k]) => easy[k] !== EASY0[k]).map(([k, label, , opts]) => `${label} ${opts.find(o => o[0] === easy[k])?.[1] ?? easy[k]}`);
   return (
     <section className="play page-in">
       <div className="stage-card">
         <div className="stage">
           {shown === '3d' ? <Suspense fallback={<p className="muted pad">{t.loading}</p>}><Scene3D /></Suspense> : <MapView />}
           <div className="hud hud-tl"><Clock size={16} /><b>{fmtTime(time)}</b><span>/ {fmtTime(result.time.duration)}</span></div>
+          {cond.length > 0 && <div className="hud hud-cond">{t.condNow}: {cond.join(' · ')}</div>}
           <div className="hud hud-tr view-seg">
             <button aria-pressed={shown === '2d'} onClick={() => setView('2d')}>{t.view2d}</button>
             <button aria-pressed={shown === '3d'} disabled={!can3d} onClick={() => setView('3d')}>{t.view3d}</button>
@@ -79,7 +84,7 @@ export default function App() {
         {!result && loading && <p className="muted pad">{t.loading}</p>}
         {result && page === 'play' && <PlayPage shown={shown} can3d={can3d} />}
         {result && page === 'report' && <Report />}
-        {result && page === 'exp' && mode === 'easy' && <><WhatIf /><Footer /></>}
+        {result && page === 'exp' && <><WhatIf /><Footer /></>}
         {result && page === 'research' && mode === 'research' && <Research />}
       </main>
     </div>
