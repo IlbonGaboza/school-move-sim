@@ -63,6 +63,7 @@ export const useStore = create<State>((set, get) => ({
   setMode(m) { save('sms-mode', m); set({ mode: m, page: m === 'research' ? 'research' : 'play' }); },
 
   async init() {
+    if (get().loading || get().result) return;   // 이미 불러왔거나 불러오는 중이면 다시 받지 않는다
     set({ loading: true, error: null });
     try {
       const sample = await api.sample();

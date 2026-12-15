@@ -222,7 +222,10 @@ button.ans:hover { background: #fbfdff; }
 .vbars div { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; }
 .vbars i { display: block; border-radius: 2px 2px 0 0; min-height: 1px; background: #7fb2ff; }
 .vbars i.hot { background: var(--coral); }
-.vaxis { display: flex; justify-content: space-between; font-size: 11px; color: var(--mute); margin-top: 4px; }
+.vchart { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px; }
+.yaxis { display: flex; flex-direction: column; justify-content: space-between; height: 110px; font-size: 10.5px; color: var(--mute); text-align: end; font-variant-numeric: tabular-nums; margin-top: -6px; padding-bottom: 0; }
+.vbars hr { position: absolute; left: 0; right: 0; margin: 0; border: 0; border-top: 1px dashed var(--line); pointer-events: none; }
+.vaxis { display: flex; justify-content: space-between; font-size: 11px; color: var(--mute); margin-top: 4px; margin-left: 34px; }
 .hbar { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) 54px; gap: 8px; align-items: center; font-size: 13px; padding: 3px 0; }
 .hbar .bar { height: 10px; background: var(--panel); border-radius: 2px; overflow: hidden; }
 .hbar .bar i { display: block; height: 100%; border-radius: 2px; }
@@ -284,6 +287,17 @@ tr.click { cursor: pointer; } tr.click:hover { background: var(--panel); }
 .hint3d { position: absolute; left: 10px; bottom: 8px; margin: 0; font-size: 12px; color: #3d4a63; pointer-events: none; max-width: 70%;
   background: rgb(255 255 255 / .8); padding: 3px 8px; border-radius: 4px; }
 
+
+.cmp-table td:last-child, .cmp-table th:last-child { white-space: nowrap; }
+
+/* 바뀐 조건 표시 (시계 아래) */
+.hud-cond { top: 56px; left: 10px; font-size: 12.5px; font-weight: 600; background: #eaf3ff; border-color: var(--blue-d); color: var(--blue-d); max-width: 60%; }
+
+/* 엇갈림 알림은 장소를 가리지 않게 무대 위쪽 가운데에 띄운다 (장소는 빨간 고리로 표시) */
+@media (min-width: 601px) {
+  .stage .bubble { left: 50% !important; top: 12px !important; transform: translateX(-50%); max-width: min(460px, 52%); }
+  .stage .bubble::after { display: none; }
+}
 
 /* 3D 보기 모드 (외관 / 단면 / 층) */
 .view-modes { position: absolute; right: 10px; bottom: 10px; z-index: 2; display: flex; flex-wrap: wrap; gap: 2px; align-items: center;

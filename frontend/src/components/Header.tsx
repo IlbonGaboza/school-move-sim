@@ -7,7 +7,7 @@ export function Header() {
   const t = useT();
   const { lang, mode, setLang, setMode, page, setPage, result, finished } = useStore();
   const pages: [Page, string][] = mode === 'research'
-    ? [['play', t.navPlay], ['report', t.navReport], ['research', t.navResearch]]
+    ? [['play', t.navPlay], ['report', t.navReport], ['exp', t.navExp], ['research', t.navResearch]]
     : [['play', t.navPlay], ['report', t.navReport], ['exp', t.navExp]];
   return (
     <header className="hdr">

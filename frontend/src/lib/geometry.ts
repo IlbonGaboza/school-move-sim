@@ -4,28 +4,37 @@ import type { Lang } from '../i18n';
 import type { Frame, NodeInfo, SimResult } from '../types';
 
 export interface Layout {
-  W: number; H: number;
+  W: number; H: number; bandW: number;
   floors: number[];
-  bands: Map<number, { top: number; hi: number; h: number }>;
+  bands: Map<number, { top: number; left: number; hi: number; h: number }>;
   x0: number;
   node: Map<string, NodeInfo>;
   P: (x: number, y: number, f: number) => [number, number];
   PN: (id: string) => [number, number];
 }
 
-export function makeLayout(r: SimResult): Layout {
+/** 층마다 띠 하나. 층을 세로로 쌓으면 너무 길어지는 학교(본관+특별동처럼 남북으로 긴 학교)는 층을 가로로 나란히 놓는다. */
+export function makeLayout(r: SimResult, orient: 'auto' | 'stack' = 'auto'): Layout {
   const nodes = r.building.nodes, node = new Map(nodes.map(n => [n.id, n]));
   const floors = [...new Set(nodes.map(n => n.floor))].sort((a, b) => b - a);
-  const xs = nodes.map(n => n.x), x0 = Math.min(...xs) - 10, x1 = Math.max(...xs) + 10;
-  const bands = new Map<number, { top: number; hi: number; h: number }>();
-  let top = 0;
-  for (const f of floors) {
-    const ys = nodes.filter(n => n.floor === f).map(n => n.y), hi = Math.max(...ys) + 9, lo = Math.min(...ys) - 7;
-    bands.set(f, { top, hi, h: hi - lo }); top += hi - lo + 3;
+  const xs = nodes.map(n => n.x), x0 = Math.min(...xs) - 10, x1 = Math.max(...xs) + 10, w = x1 - x0;
+  const ext = new Map(floors.map(f => { const ys = nodes.filter(n => n.floor === f).map(n => n.y); return [f, { hi: Math.max(...ys) + 9, lo: Math.min(...ys) - 7 }]; }));
+  const stackH = [...ext.values()].reduce((a, e) => a + e.hi - e.lo + 3, -3);
+  const side = orient === 'auto' && floors.length > 1 && stackH > w * 1.1;
+  const bands = new Map<number, { top: number; left: number; hi: number; h: number }>();
+  let W: number, H: number;
+  if (side) {
+    const hi = Math.max(...[...ext.values()].map(e => e.hi)), lo = Math.min(...[...ext.values()].map(e => e.lo));
+    [...floors].reverse().forEach((f, i) => bands.set(f, { top: 0, left: i * (w + 4), hi, h: hi - lo }));   // 1층이 왼쪽
+    W = floors.length * (w + 4) - 4; H = hi - lo;
+  } else {
+    let top = 0;
+    for (const f of floors) { const e = ext.get(f)!; bands.set(f, { top, left: 0, hi: e.hi, h: e.hi - e.lo }); top += e.hi - e.lo + 3; }
+    W = w; H = top - 3;
   }
-  const P = (x: number, y: number, f: number): [number, number] => { const b = bands.get(f)!; return [x - x0, b.top + (b.hi - y)]; };
+  const P = (x: number, y: number, f: number): [number, number] => { const b = bands.get(f)!; return [b.left + x - x0, b.top + (b.hi - y)]; };
   const PN = (id: string) => { const n = node.get(id)!; return P(n.x, n.y, n.floor); };
-  return { W: x1 - x0, H: top - 3, floors, bands, x0, node, P, PN };
+  return { W, H, floors, bands, x0, node, P, PN, bandW: w };
 }
 
 export function cellXY(r: SimResult, L: Layout, cid: string): [number, number] {

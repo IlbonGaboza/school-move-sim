@@ -45,7 +45,8 @@ def test_split_departure_keeps_people_and_arrives_before_bell(sample, config):
     res = simulate(n, e, g, c)
     late = [x for x in res.groups if x.id.endswith("-3")]
     assert late and all(abs(x.arrival - 585) < 1e-6 for x in late)  # 종 15초 전에 도착
-    assert all(x.dep == 0 for x in res.groups if x.id.endswith("-1"))
+    dep0 = {r["group_id"]: float(r["departure_time"]) for r in sample[2]}
+    assert all(x.dep == dep0[x.id[:-2]] for x in res.groups if x.id.endswith("-1"))  # 일찍 = groups.csv 출발 시각 그대로
     assert all(x.dep == 300 for x in res.groups if x.id.endswith("-2"))
 
 
