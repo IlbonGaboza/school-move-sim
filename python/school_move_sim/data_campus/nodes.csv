@@ -15,7 +15,7 @@ R1-4,1,classroom,1-4 교실,1-4 教室,60,7
 R1-5,1,classroom,1-5 교실,1-5 教室,70,7
 STAFF,1,special,교무실,職員室,60,-7
 NURSE,1,special,보건실,保健室,10,-7
-WC1,1,special,1층 화장실,1階トイレ,80,7
+WC1,1,special,화장실,トイレ,80,7
 SA1,1,stairs,1F 서쪽 계단,1F 西階段,-4,0
 SC1,1,stairs,1F 중앙 계단,1F 中央階段,33,-4
 SB1,1,stairs,1F 동쪽 계단,1F 東階段,84,0
@@ -35,7 +35,7 @@ R2-4,2,classroom,2-4 교실,2-4 教室,60,7
 R2-5,2,classroom,2-5 교실,2-5 教室,70,7
 LIB,2,special,도서실,図書室,60,-7
 CNSL,2,special,상담실,相談室,10,-7
-WC2,2,special,2층 화장실,2階トイレ,80,7
+WC2,2,special,화장실,トイレ,80,7
 SA2,2,stairs,2F 서쪽 계단,2F 西階段,-4,0
 SC2,2,stairs,2F 중앙 계단,2F 中央階段,33,-4
 SB2,2,stairs,2F 동쪽 계단,2F 東階段,84,0
@@ -55,7 +55,7 @@ R3-4,3,classroom,3-4 교실,3-4 教室,60,7
 R3-5,3,classroom,3-5 교실,3-5 教室,70,7
 AV,3,special,시청각실,視聴覚室,60,-7
 PREP,3,special,준비실,準備室,10,-7
-WC3,3,special,3층 화장실,3階トイレ,80,7
+WC3,3,special,화장실,トイレ,80,7
 SA3,3,stairs,3F 서쪽 계단,3F 西階段,-4,0
 SC3,3,stairs,3F 중앙 계단,3F 中央階段,33,-4
 SB3,3,stairs,3F 동쪽 계단,3F 東階段,84,0
