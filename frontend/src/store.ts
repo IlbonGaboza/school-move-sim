@@ -58,7 +58,9 @@ export const useStore = create<State>((set, get) => ({
   // 홈은 스크롤로 읽는 설명 페이지, 시뮬레이션·리포트·실험은 버튼으로 넘어가는 옆 페이지
   page: 'home', prevPage: 'home',
   setPage(p) {
-    const cur = get().page; if (cur === p) return;
+    const cur = get().page;
+    // 이미 그 페이지에 있으면(예: 홈에서 로고) 맨 위로 부드럽게 올라간다
+    if (cur === p) { window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); return; }
     set({ page: p, prevPage: cur });
     window.scrollTo({ top: 0 });
     // 시뮬레이션 페이지에 처음 들어오면 재생 시작
