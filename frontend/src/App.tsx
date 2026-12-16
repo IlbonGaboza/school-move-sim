@@ -18,6 +18,19 @@ import { webglAvailable } from './lib/webgl';
 // 3D(Three.js)는 3D 화면을 열 때만 내려받는다
 const Scene3D = lazy(() => import('./components/Scene3D'));
 
+/** 옆 페이지로 넘어가는 버튼 (이전 · 다음) */
+function PageNav({ prev, next }: { prev?: Page; next?: Page }) {
+  const t = useT();
+  const { setPage } = useStore();
+  const name: Record<string, string> = { play: t.navPlay, report: t.navReport, exp: t.navExp };
+  return (
+    <nav className="pagenav">
+      {prev ? <button className="btn" onClick={() => setPage(prev)}>← {name[prev]}</button> : <span />}
+      {next && <button className="btn pri" onClick={() => setPage(next)}>{name[next]} →</button>}
+    </nav>
+  );
+}
+
 /** 화면 1: 시뮬레이션 재생. 왼쪽 큰 무대 + 오른쪽 질문과 답 카드. */
 function PlayPage({ shown, can3d }: { shown: '2d' | '3d'; can3d: boolean }) {
   const t = useT();
@@ -59,7 +72,7 @@ function PlayPage({ shown, can3d }: { shown: '2d' | '3d'; can3d: boolean }) {
 
 export default function App() {
   const t = useT();
-  const { init, mode, error, loading, result, view, page } = useStore();
+  const { init, mode, error, loading, result, view, page, prevPage } = useStore();
   // 처음 열 때: WebGL 이 되고 화면이 넓으면 3D, 휴대폰이면 2D
   const can3d = webglAvailable();
   const shown = view === '3d' || view === '2d' ? (view === '3d' && !can3d ? '2d' : view) : (can3d && window.innerWidth >= 700 ? '3d' : '2d');
@@ -74,35 +87,21 @@ export default function App() {
     return () => cancelAnimationFrame(raf);
   }, []);
 
-  // 지금 보이는 구역을 머리글 탭에 표시하고, 시뮬레이션 구역이 처음 보이면 재생을 시작한다
-  useEffect(() => {
-    if (!result) return;
-    let started = false;
-    const io = new IntersectionObserver(es => {
-      for (const e of es) if (e.isIntersecting) {
-        const p = (e.target as HTMLElement).dataset.page as Page;
-        useStore.getState().seen(p);
-        if (p === 'play' && !started) { started = true; const st = useStore.getState(); if (!st.playing && st.time === 0) st.play(); }
-      }
-    }, { rootMargin: '-45% 0px -50% 0px' });
-    document.querySelectorAll<HTMLElement>('[data-page]').forEach(el => io.observe(el));
-    return () => io.disconnect();
-  }, [result, mode]);
+  // 옆으로 넘기는 방향: 순서상 뒤쪽 페이지로 가면 오른쪽에서, 앞쪽으로 돌아가면 왼쪽에서 들어온다
+  const ORDER: Page[] = ['home', 'play', 'report', 'exp', 'research'];
+  const dir = ORDER.indexOf(page) >= ORDER.indexOf(prevPage) ? 'from-right' : 'from-left';
 
   return (
     <div className="app">
       <Header />
       <main>
         {error && <div className="error wrap"><b>{t.errorTitle}</b> {error}</div>}
-        <div id="sec-home" data-page="home"><Home /></div>
-        {!result && loading && <p className="muted pad wrap">{t.loading}</p>}
-        {result && <>
-          <section id="sec-play" data-page="play" className="screen"><PlayPage shown={shown} can3d={can3d} /></section>
-          <section id="sec-report" data-page="report" className="screen alt long"><Report /></section>
-          <section id="sec-exp" data-page="exp" className="screen long"><WhatIf /></section>
-          {mode === 'research' && <section id="sec-research" data-page="research" className="screen alt"><Research /></section>}
-        </>}
-        <Footer />
+        {page === 'home' && <div key="home" className={`slide ${dir}`}><Home /><Footer /></div>}
+        {page !== 'home' && !result && loading && <p className="muted pad wrap">{t.loading}</p>}
+        {result && page === 'play' && <section key="play" className={`screen slide ${dir}`}><PlayPage shown={shown} can3d={can3d} /></section>}
+        {result && page === 'report' && <section key="report" className={`screen alt long slide ${dir}`}><Report /><PageNav prev="play" next="exp" /></section>}
+        {result && page === 'exp' && <section key="exp" className={`screen long slide ${dir}`}><WhatIf /><PageNav prev="report" /><Footer /></section>}
+        {result && page === 'research' && mode === 'research' && <section key="research" className={`screen alt slide ${dir}`}><Research /></section>}
       </main>
     </div>
   );

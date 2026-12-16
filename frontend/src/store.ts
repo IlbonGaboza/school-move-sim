@@ -29,7 +29,7 @@ function easyRequest(c: EasyChoice, stairs: { key: string }[]) {
 
 interface State {
   lang: Lang; mode: Mode; view: View; setView(v: View): void;
-  page: Page; setPage(p: Page): void; seen(p: Page): void;
+  page: Page; prevPage: Page; setPage(p: Page): void; seen(p: Page): void;
   spot: Spot | null; showSpot(s: Omit<Spot, 'at'> | null): void;
   sample: Sample | null; data: InputData | null; config: Record<string, any>;
   easy: EasyChoice; base: SimResult | null; result: SimResult | null;
@@ -55,7 +55,15 @@ export const useStore = create<State>((set, get) => ({
   view: (load('sms-view') as View) || 'auto' as unknown as View,
   setView(v) { save('sms-view', v); set({ view: v }); },
   // 한 페이지를 스크롤로 내려가며 본다: setPage 는 그 구역으로 스크롤, page 는 지금 보이는 구역
-  page: 'home', setPage(p) { document.getElementById(`sec-${p}`)?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); set({ page: p }); },
+  // 홈은 스크롤로 읽는 설명 페이지, 시뮬레이션·리포트·실험은 버튼으로 넘어가는 옆 페이지
+  page: 'home', prevPage: 'home',
+  setPage(p) {
+    const cur = get().page; if (cur === p) return;
+    set({ page: p, prevPage: cur });
+    window.scrollTo({ top: 0 });
+    // 시뮬레이션 페이지에 처음 들어오면 재생 시작
+    if (p === 'play') { const st = get(); if (!st.playing && st.time === 0 && st.result) setTimeout(() => get().play(), 350); }
+  },
   seen(p) { if (get().page !== p) set({ page: p }); },
   spot: null, showSpot(s) { set({ spot: s ? { ...s, at: performance.now() } : null }); },
   sample: null, data: null, config: {}, easy: EASY0, base: null, result: null, plan: null,
