@@ -24,7 +24,7 @@ for f in FLOORS:
         N(f"R{f}-{k}", f, "classroom", f"{f}-{k} 교실", f"{f}-{k} 教室", x, 7); E(f"C{f}-{x // 10}", f"R{f}-{k}", 7)
     for x, sid, ko, ja in SOUTH[f]:
         N(f"{sid}", f, "special", ko, ja, x, -7); E(f"C{f}-{x // 10}", sid, 7)
-    N(f"WC{f}", f, "special", f"{f}층 화장실", f"{f}階トイレ", 80, 7); E(f"C{f}-8", f"WC{f}", 7)
+    N(f"WC{f}", f, "special", "화장실", "トイレ", 80, 7); E(f"C{f}-8", f"WC{f}", 7)
     N(f"SA{f}", f, "stairs", f"{f}F 서쪽 계단", f"{f}F 西階段", -4, 0); E(f"SA{f}", f"C{f}-0", 4)
     N(f"SC{f}", f, "stairs", f"{f}F 중앙 계단", f"{f}F 中央階段", 33, -4); E(f"C{f}-3", f"SC{f}", 6)
     N(f"SB{f}", f, "stairs", f"{f}F 동쪽 계단", f"{f}F 東階段", 84, 0); E(f"C{f}-8", f"SB{f}", 4)

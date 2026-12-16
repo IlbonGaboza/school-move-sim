@@ -16,7 +16,7 @@ export function Timeline() {
   return (
     <div className="tl">
       <div className="tl-ctl">
-        <button className="btn pri play" onClick={() => (s.playing ? s.pause() : s.play())}>{s.playing ? <Pause /> : <Play />}{s.playing ? t.pause : t.play}</button>
+        <button className="btn pri playbtn" onClick={() => (s.playing ? s.pause() : s.play())}>{s.playing ? <Pause /> : <Play />}{s.playing ? t.pause : t.play}</button>
         <button className="btn" onClick={s.restart}><Restart />{t.restart}</button>
         <label className="inline">{t.speed}
           <select className="btn" value={s.speed} onChange={e => s.setSpeed(+e.target.value)}>

@@ -171,7 +171,7 @@ export function Report() {
       </Figure>
 
       <Figure n={2} title={rt.f2} sub={rt.f2s} label={rt.interp} interp={rt.i2(f)}>
-        <svg className="chart-svg" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={rt.f2}>
+        <div className="chart-scroll"><svg className="chart-svg" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={rt.f2}>
           {[0, 0.5, 1].map(k => <g key={k}><line x1={P.l} x2={W - P.r} y1={Y(nMax * k)} y2={Y(nMax * k)} className="grid" /><text x={P.l - 6} y={Y(nMax * k) + 4} className="ax ax-y">{Math.round(nMax * k)}</text></g>)}
           {ticks.map(k => <text key={k} x={X(k)} y={H - 8} className="ax">{fmtTime(k)}</text>)}
           <path d={area} className="area" />
@@ -182,7 +182,7 @@ export function Report() {
             </circle>))}
           <line x1={X(f.movingPeak.t)} x2={X(f.movingPeak.t)} y1={P.t} y2={H - P.b} className="mark" />
           <text x={X(f.movingPeak.t) + 6} y={P.t + 12} className="ax ax-l">{fmtTime(f.movingPeak.t)} · {f.movingPeak.n}{rt.people}</text>
-        </svg>
+        </svg></div>
       </Figure>
 
       <Figure n={3} title={rt.f3} sub={rt.f3s} label={rt.interp} interp={rt.i3(f)}>
@@ -203,7 +203,7 @@ export function Report() {
       </Figure>
 
       <Figure n={5} title={rt.f5} sub={rt.f5s} label={rt.interp} interp={rt.i5(f)}>
-        <svg className="chart-svg" viewBox={`0 0 ${W} ${GH}`} role="img" aria-label={rt.f5}>
+        <div className="chart-scroll"><svg className="chart-svg" viewBox={`0 0 ${W} ${GH}`} role="img" aria-label={rt.f5}>
           {[0, 0.25, 0.5, 0.75, 1].map(k => { const tt = d.endTime * k; return <g key={k}><line x1={GX(tt)} x2={GX(tt)} y1={0} y2={GH - 24} className="grid" /><text x={GX(tt)} y={GH - 8} className="ax">{fmtTime(tt)}</text></g>; })}
           {tr.map((g, i) => (
             <g key={g.id} transform={`translate(0 ${i * rowH + 4})`}>
@@ -211,7 +211,7 @@ export function Report() {
               <rect x={GX(g.dep)} y={4} width={Math.max(2, GX(g.dep + g.dur) - GX(g.dep))} height={12} rx={3} className="gbar"><title>{`${g.id} ${g.route}: ${fmtTime(g.dep)} → ${fmtTime(g.dep + g.dur)} (${Math.round(g.dur)}s)`}</title></rect>
               {g.hits.map((h, k) => <circle key={k} cx={GX(h)} cy={10} r={4} className="hit" onClick={() => go(h)}><title>{fmtTime(h)}</title></circle>)}
             </g>))}
-        </svg>
+        </svg></div>
       </Figure>
 
       <Figure n={6} title={rt.f6} sub={rt.f6s} label={rt.interp} interp={rt.i6(f)}>
