@@ -68,3 +68,16 @@ def test_campus_sample_runs():
         assert all(g["arrival"] > 0 for g in r["groups"]) and not [i for i in r["run"]["issues"] if i["level"] == "error"]
     finally:
         app_module.SAMPLE_DIR = old
+
+
+def test_partner_school_runs():
+    """웹 기본 학교(일본 협력 학교 도면 기반, 6층·3개 동)도 오류 없이 돌아간다."""
+    old = app_module.SAMPLE_DIR
+    try:
+        app_module.SAMPLE_DIR = app_module.ENGINE_DIR / "data_partner"
+        s = client.get("/api/sample").json()
+        assert len({n["floor"] for n in s["nodes"]}) == 6 and len(s["stairs"]) == 5
+        r = client.post("/api/simulate", json={"scenario": {"closed_stairs": ["특별동 계단"]}}).json()
+        assert all(g["arrival"] > 0 for g in r["groups"]) and not [i for i in r["run"]["issues"] if i["level"] == "error"]
+    finally:
+        app_module.SAMPLE_DIR = old

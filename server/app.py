@@ -28,8 +28,8 @@ from io_csv import COLS, FILES, load_dir, load_floors  # noqa: E402
 from validation import has_errors, validate  # noqa: E402
 
 DATA_DIR = ENGINE_DIR / "data"
-# 웹 화면 기본 예시: 본관 + 특별동 + 연결 복도가 있는 가상 학교 (엔진 회귀 테스트는 DATA_DIR 의 단순 학교)
-SAMPLE_DIR = ENGINE_DIR / os.environ.get("SMS_SAMPLE", "data_campus")
+# 웹 화면 기본 학교: 일본 협력 학교 도면 기반 (반 이동·인원은 가정). 엔진 회귀 테스트는 DATA_DIR 의 단순 학교
+SAMPLE_DIR = ENGINE_DIR / os.environ.get("SMS_SAMPLE", "data_partner")
 LIMITS = {"nodes": 5000, "edges": 10000, "groups": 1000, "steps": 7200}
 
 from fastapi.middleware.gzip import GZipMiddleware  # noqa: E402
