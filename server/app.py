@@ -120,7 +120,12 @@ def health():
 def sample():
     s = _sample()
     typed = {k: _typed(s[k]) for k in ("nodes", "edges", "groups", "floors")}
-    return {**s, **typed, "stairs": stair_sides(s["nodes"]), "model_version": MODEL_VERSION}
+    extra = {}
+    bf = SAMPLE_DIR / "breaks.json"
+    if bf.exists():   # 시간표에서 계산한 쉬는 시간별 반 이동 (고를 수 있게)
+        b = json.loads(bf.read_text(encoding="utf-8"))
+        extra = {"breaks": b["breaks"], "break_default": b["default"]}
+    return {**s, **typed, **extra, "stairs": stair_sides(s["nodes"]), "model_version": MODEL_VERSION}
 
 
 @app.post("/api/validate")

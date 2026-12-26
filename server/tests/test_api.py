@@ -79,5 +79,12 @@ def test_partner_school_runs():
         assert len({n["floor"] for n in s["nodes"]}) == 6 and len(s["stairs"]) == 5
         r = client.post("/api/simulate", json={"scenario": {"closed_stairs": ["특별동 계단"]}}).json()
         assert all(g["arrival"] > 0 for g in r["groups"]) and not [i for i in r["run"]["issues"] if i["level"] == "error"]
+        # 시간표에서 계산한 쉬는 시간: 모두 고를 수 있고, 10분 안에 모두 도착한다
+        assert s["break_default"] in {b["id"] for b in s["breaks"]} and len(s["breaks"]) == 25
+        data = {k: s[k] for k in ("nodes", "edges", "floors")}
+        for b in s["breaks"]:
+            r = client.post("/api/simulate", json={"data": {**data, "groups": b["groups"]}})
+            assert r.status_code == 200, b["id"]
+            assert max(g["arrival"] for g in r.json()["groups"]) < 240, b["id"]   # 10분 쉬는 시간 중 4분 안에 모두 도착
     finally:
         app_module.SAMPLE_DIR = old

@@ -41,6 +41,9 @@ interface State {
   runEasy(c: EasyChoice): Promise<void>;
   /** 시나리오: 반별 이동 계획(groups.csv 행)을 바꿔서 돌린다. null = 원래 계획 */
   plan: Record<string, string | number>[] | null; runPlan(rows: Record<string, string | number>[] | null, c?: EasyChoice): Promise<void>;
+  /** 고른 쉬는 시간 (시간표가 있는 학교). 반 계획의 기준이 된다 */
+  breakId: string | null; setBreak(id: string, plan?: Record<string, string | number>[] | null, c?: EasyChoice): Promise<void>;
+  origGroups(): Record<string, string | number>[];
   runResearch(opts?: { data?: InputData | null; config?: Record<string, any> }): Promise<void>;
   play(): void; pause(): void; restart(): void; seek(t: number): void; setSpeed(s: number): void; setAutoPause(v: boolean): void;
   tick(ms: number, now: number): void;
@@ -68,7 +71,7 @@ export const useStore = create<State>((set, get) => ({
   },
   seen(p) { if (get().page !== p) set({ page: p }); },
   spot: null, showSpot(s) { set({ spot: s ? { ...s, at: performance.now() } : null }); },
-  sample: null, data: null, config: {}, easy: EASY0, base: null, result: null, plan: null,
+  sample: null, data: null, config: {}, easy: EASY0, base: null, result: null, plan: null, breakId: null,
   loading: false, error: null, issues: [],
   time: 0, playing: false, speed: 4, autoPause: true, holdUntil: 0, focus: null, finished: false,
   selectedGroup: null,
@@ -81,7 +84,7 @@ export const useStore = create<State>((set, get) => ({
     set({ loading: true, error: null });
     try {
       const sample = await api.sample();
-      set({ sample });
+      set({ sample, breakId: sample.break_default ?? null });
       const base = await api.simulate(easyRequest(EASY0, sample.stairs));
       set({ base, result: base, loading: false, time: 0, finished: false });
       // 홈 화면에서는 기다렸다가 '시뮬레이션 시작하기'를 누르면 처음부터 재생
@@ -91,10 +94,29 @@ export const useStore = create<State>((set, get) => ({
 
   async runPlan(rows, c) { set({ plan: rows }); await get().runEasy(c ?? get().easy); },
 
+  origGroups() {
+    const { sample, breakId } = get();
+    return (sample?.breaks?.find(b => b.id === breakId)?.groups ?? sample?.groups ?? []) as Record<string, string | number>[];
+  },
+
+  async setBreak(id, plan = null, c) {
+    const { sample } = get();
+    if (!sample) return;
+    set({ breakId: id, plan, loading: true, error: null, playing: false });
+    try {
+      // 쉬는 시간이 바뀌면 비교 기준(처음 조건)도 그 쉬는 시간으로 다시 계산
+      const data = { nodes: sample.nodes, edges: sample.edges, floors: sample.floors, groups: get().origGroups() } as unknown as InputData;
+      const base = await api.simulate({ ...easyRequest(EASY0, sample.stairs), data });
+      set({ base });
+    } catch (e) { set({ loading: false, error: (e as Error).message }); return; }
+    await get().runEasy(c ?? get().easy);
+  },
+
   async runEasy(c) {
-    const { sample, plan } = get();
-    // 연구자가 넣은 데이터가 우선, 아니면 예시 데이터에 바뀐 반 계획만 끼워 넣는다
-    const data = get().data ?? (plan && sample ? { nodes: sample.nodes, edges: sample.edges, floors: sample.floors, groups: plan } as unknown as InputData : undefined);
+    const { sample, plan, breakId } = get();
+    // 연구자가 넣은 데이터가 우선, 아니면 학교 데이터에 고른 쉬는 시간·바뀐 반 계획을 끼워 넣는다
+    const groups = plan ?? (breakId && breakId !== sample?.break_default ? get().origGroups() : null);
+    const data = get().data ?? (groups && sample ? { nodes: sample.nodes, edges: sample.edges, floors: sample.floors, groups } as unknown as InputData : undefined);
     set({ easy: c, loading: true, error: null, playing: false });
     try {
       const result = await api.simulate({ ...easyRequest(c, get().result?.building.stairs || sample?.stairs || []), data });

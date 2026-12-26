@@ -3,10 +3,10 @@ import { EASY0, useStore, type EasyChoice } from '../store';
 import { useT } from '../hooks';
 import { fmtTime } from '../lib/geometry';
 import { metrics } from '../lib/metrics';
-import { OptionPanel, choiceLabel, useOptionDefs } from './Options';
+import { BreakPicker, OptionPanel, choiceLabel, useOptionDefs } from './Options';
 import { PlanEditor } from './PlanEditor';
 
-interface SavedExp { choice: EasyChoice; plan?: Record<string, string | number>[] | null; meets: number; peak: number; peakPlace: string; late: number; at: number }
+interface SavedExp { choice: EasyChoice; brk?: string | null; plan?: Record<string, string | number>[] | null; meets: number; peak: number; peakPlace: string; late: number; at: number }
 const KEY = 'sms-experiments-v2';
 function loadSaved(): SavedExp[] { try { const v = JSON.parse(localStorage.getItem(KEY) || '[]'); return Array.isArray(v) ? v : []; } catch { return []; } }
 function storeSaved(v: SavedExp[]) { try { localStorage.setItem(KEY, JSON.stringify(v.slice(-30))); } catch { /* 저장 불가 */ } }
@@ -14,7 +14,7 @@ function storeSaved(v: SavedExp[]) { try { localStorage.setItem(KEY, JSON.string
 /** 해결책 실험: 조건을 바꾸고 세 지표를 처음 상태와 나란히 비교한다. */
 export function WhatIf() {
   const t = useT();
-  const { easy, runEasy, base, result, lang, loading, plan, runPlan, setPage } = useStore();
+  const { easy, runEasy, base, result, lang, loading, plan, runPlan, setPage, breakId, setBreak, sample } = useStore();
   const mb = useMemo(() => metrics(base, t, lang), [base, t, lang]);
   const mr = useMemo(() => metrics(result, t, lang), [result, t, lang]);
   const [saved, setSaved] = useState<SavedExp[]>(loadSaved);
@@ -36,6 +36,7 @@ export function WhatIf() {
       <div className="exp-grid">
       <div className="exp-build">
         <PlanEditor />
+        <BreakPicker />
         <OptionPanel />
       </div>
       <div className="exp-side">
@@ -58,7 +59,7 @@ export function WhatIf() {
         </table>
         <div className="saved-row">
           <button className="btn" onClick={() => setPage('play')}>{t.seeSim}</button>
-          <button className="btn pri" disabled={loading} onClick={() => saveExp({ choice: easy, plan, meets: mr.meets, peak: mr.peak?.people ?? 0, peakPlace: mr.peak?.name ?? '', late: mr.late?.time ?? 0 })}>{t.saveExp}</button>
+          <button className="btn pri" disabled={loading} onClick={() => saveExp({ choice: easy, brk: breakId, plan, meets: mr.meets, peak: mr.peak?.people ?? 0, peakPlace: mr.peak?.name ?? '', late: mr.late?.time ?? 0 })}>{t.saveExp}</button>
         </div>
       </div>
       </div>
@@ -69,10 +70,10 @@ export function WhatIf() {
             <thead><tr><th>#</th><th>{t.expName}</th><th>{t.mMeet}</th><th>{t.mPeak}</th><th>{t.mLate}</th><th>{t.savedAt}</th><th></th></tr></thead>
             <tbody>{saved.map((e, i) => (
               <tr key={e.at}>
-                <td>{i + 1}</td><td className="name">{label(e.choice)}{e.plan ? ` · ${t.planOn}` : ''}</td><td className="n">{e.meets}</td>
+                <td>{i + 1}</td><td className="name">{e.brk ? `${(lang === 'ja' ? sample?.breaks?.find(b => b.id === e.brk)?.label_ja : sample?.breaks?.find(b => b.id === e.brk)?.label) ?? ''} · ` : ''}{label(e.choice)}{e.plan ? ` · ${t.planOn}` : ''}</td><td className="n">{e.meets}</td>
                 <td>{e.peak}{t.people} · {e.peakPlace}</td><td className="n">{fmtTime(e.late)}</td>
                 <td>{new Date(e.at).toLocaleString(lang === 'ja' ? 'ja-JP' : 'ko-KR', { hour: '2-digit', minute: '2-digit', month: 'numeric', day: 'numeric' })}</td>
-                <td><button className="btn sm" onClick={() => runPlan(e.plan ?? null, e.choice)}>{t.rerun}</button> <button className="btn sm" onClick={() => delExp(e.at)}>{t.del}</button></td>
+                <td><button className="btn sm" onClick={() => (e.brk && e.brk !== breakId ? setBreak(e.brk, e.plan ?? null, e.choice) : runPlan(e.plan ?? null, e.choice))}>{t.rerun}</button> <button className="btn sm" onClick={() => delExp(e.at)}>{t.del}</button></td>
               </tr>))}</tbody>
           </table></div>
         ) : <p className="muted">{t.noSaved}</p>}

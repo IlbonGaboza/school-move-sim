@@ -10,7 +10,8 @@
 - 층 높이 3.5m, 계단 한 층 이동 거리 10m, 복도 폭은 화면 설정(theme) 기본값
 - 계단: 일반교실동 서쪽·동쪽 끝, 특별교실동, 실습동 서쪽·동쪽 (층마다 같은 자리라고 봄)
 - 체육관: 동쪽 별동, 1층 일반교실동 동쪽 끝에서 18m
-- 이동하는 반·도착 교실·출발 시각·인원(반 30명)은 모두 가정 — 일본 측 시간표·인원을 받으면 groups.csv 만 바꾼다
+- 반 이동은 시간표(tools/partner_timetable.py)에서 계산. 쉬는 시간 10분, 1반 40명·2~6반 31명 (전교 585명)
+- 3·4층, 1·2층은 같은 규격 (일본 측 답변). 교실·음악실·미술실·강의실은 복도에서 9m (방 가운데까지 4.5m)
 사용: python tools/gen_partner_data.py python/school_move_sim/data_partner
 """
 import csv, json, os, sys
@@ -37,9 +38,9 @@ ROOMS = {
         ("F", "LOCK1", "탈의실", "更衣室", 31, 5, "special"),
         ("S", "EXH", "전시자료실", "展示資料室", 8, -5, "special"), ("S", "HEALTH", "보건실", "保健室", 6, 6, "special"),
         ("S", "CNSL", "교육상담실", "教育相談室", 13, 6, "special"), ("S", "SCI", "사이언스 스퀘어", "サイエンススクエア", 24, 7, "special"),
-        ("J", "MAT", "재료시험실", "材料試験室", -12, 6, "special"), ("J", "GRIND", "연삭실", "研削", 6, 6, "special"),
+        ("J", "MAT", "재료계측실", "材料計測室", -12, 6, "special"), ("J", "GRIND", "연삭실", "研削", 6, 6, "special"),
         ("J", "MILL", "밀링실", "フライス", 18, 6, "special"), ("J", "FIN", "수가공실", "手仕上げ", 30, 6, "special"),
-        ("J", "EQ1", "기자재실", "機材室", 46, 6, "special"), ("J", "SEMI1", "세미나실", "ゼミ室", -12, -5, "special"),
+        ("J", "EQ1", "기자재실", "機材室", 46, 6, "special"), ("J", "L105", "105 강의실", "105講義室", -12, -5, "special"),
         ("J", "NC", "NC 공작기계실", "NC工作機械室", 0, -6, "special"), ("J", "LATHE", "선반실", "旋盤", 12, -6, "special"),
         ("J", "WELD", "용접실", "溶接", 24, -6, "special"), ("J", "FLUID", "유체·원동기실", "流体／原動機室", 50, -6, "special")],
     2: [("F", "BIGMEET", "대회의실", "大会議室", 8, -6, "special"), ("F", "STAFF", "교무실", "職員室", 28, -6, "special"),
@@ -51,9 +52,9 @@ ROOMS = {
         ("J", "CAD1", "제1 CAD실", "第1CAD室", -12, 6, "special"), ("J", "CAD2", "제2 CAD실", "第2CAD室", -3, 6, "special"),
         ("J", "DRAW1", "제1 제도실", "第1製図室", 8, 7, "special"), ("J", "DRAW2", "제2 제도실", "第2製図室", 22, 7, "special"),
         ("J", "CTRL", "제어기기실", "制御機器室", 34, 6, "special"), ("J", "MEAS", "응용계측실", "応用計測室", 46, 6, "special"),
-        ("J", "SEMI2", "세미나실", "ゼミ室", -10, -5, "special"), ("J", "ELEC1", "제1 전기공작실", "第1電気工作室", 6, -6, "special"),
+        ("J", "S201", "201 세미나실", "201ゼミ室", -14, -5, "special"), ("J", "S202", "202 세미나실", "202ゼミ室", -8, -5, "special"), ("J", "S203", "203 세미나실", "203ゼミ室", -2, -5, "special"), ("J", "S204", "204 세미나실", "204ゼミ室", 14, -5, "special"), ("J", "ELEC1", "제1 전기공작실", "第1電気工作室", 6, -6, "special"),
         ("J", "ELEC2", "제2 전기공작실", "第2電気工作室", 22, -6, "special")],
-    3: [*[("F", f"R1-{k}", f"1-{k} 교실", f"1-{k} 教室", 4.5 + 9 * (k - 1), -6, "classroom") for k in range(1, 7)],
+    3: [*[("F", f"R1-{k}", f"1-{k} 교실", f"1-{k} 教室", 4.5 + 9 * (k - 1), -4.5, "classroom") for k in range(1, 7)],
         ("F", "TALK3", "담화실", "談話室", 21, 5, "special"),
         ("S", "STU", "학생회실", "生徒会室", 9, -5, "special"), ("S", "JPN", "다다미실", "和室", 18, -5, "special"),
         ("S", "SEW", "피복실", "被服室", 9, 7, "special"), ("S", "PREP3", "준비실", "準備室", 19, 6, "special"),
@@ -61,25 +62,25 @@ ROOMS = {
         ("J", "CHEMP", "화학제조실", "化学製造室", -13.5, 6, "special"), ("J", "CHEMA", "화학분석실", "化学分析室", -0.6, 7, "special"),
         ("J", "PHYC", "물리화학실", "物理化学室", 8, 7, "special"), ("J", "MATC", "재료화학실", "材料化学室", 24, 7, "special"),
         ("J", "ENVA", "환경분석실", "環境分析室", 34, 7, "special"), ("J", "INST", "기기분석실", "機器分析室", 49, 7, "special"),
-        ("J", "SEMI3", "세미나실", "ゼミ室", -13.5, -5, "special"), ("J", "BIO", "바이오화학실", "バイオ化学室", 11.4, -5, "special"),
+        ("J", "S304", "304 세미나실", "304ゼミ室", -13.5, -5, "special"), ("J", "BIO", "바이오화학실", "バイオ化学室", 11.4, -5, "special"),
         ("J", "L305", "305 강의실", "305講義室", 26, -5, "special")],
-    4: [*[("F", f"R2-{k}", f"2-{k} 교실", f"2-{k} 教室", 4.5 + 9 * (k - 1), -6, "classroom") for k in range(1, 7)],
+    4: [*[("F", f"R2-{k}", f"2-{k} 교실", f"2-{k} 教室", 4.5 + 9 * (k - 1), -4.5, "classroom") for k in range(1, 7)],
         ("F", "TALK4", "담화실", "談話室", 21, 5, "special"), ("F", "WC4", "화장실", "トイレ", 47, 5, "special"),
         ("S", "MAT4A", "교재실", "教材室", 10, -5, "special"), ("S", "MAT4B", "교재실", "教材室", 22, -5, "special"),
         ("S", "CALL", "CALL 교실", "CALL教室", 8, 7, "special"), ("S", "L401", "401 강의실", "401講義室", 17, 6, "special"),
         ("S", "PC", "컴퓨터실", "パソコン室", 28, 7, "special"),
         ("J", "IT", "정보기술실", "情報技術室", -10, 7, "special"), ("J", "DES1", "제1 정보디자인실", "第1情報デザイン室", 9, 7, "special"),
         ("J", "DES2", "제2 정보디자인실", "第2情報デザイン室", 30, 7, "special"), ("J", "LAYOUT", "레이아웃실", "レイアウト室", 48, 7, "special"),
-        ("J", "SEMI4", "세미나실", "ゼミ室", -4, -5, "special"), ("J", "L405", "405 강의실", "405講義室", 22, -5, "special")],
-    5: [*[("F", f"R3-{k}", f"3-{k} 교실", f"3-{k} 教室", 4.5 + 9 * (k - 1), -6, "classroom") for k in range(1, 5)],
+        ("J", "S401", "401 세미나실", "401ゼミ室", -10, -5, "special"), ("J", "S402", "402 세미나실", "402ゼミ室", 4, -5, "special"), ("J", "L405", "405 강의실", "405講義室", 22, -5, "special")],
+    5: [*[("F", f"R3-{k}", f"3-{k} 교실", f"3-{k} 教室", 4.5 + 9 * (k - 1), -4.5, "classroom") for k in range(1, 5)],
         ("F", "PREP5A", "준비실", "準備室", 37.5, -6, "special"), ("F", "BIOL", "생물실험실", "生物実験室", 47, -6, "special"),
         ("F", "TALK5", "담화실", "談話室", 21, 5, "special"), ("F", "WC5", "화장실", "トイレ", 44, 5, "special"),
-        ("S", "R3-5", "3-5 교실", "3-5 教室", 8, -5, "classroom"), ("S", "R3-6", "3-6 교실", "3-6 教室", 19.8, -5, "classroom"),
+        ("S", "R3-5", "3-5 교실", "3-5 教室", 8, -4.5, "classroom"), ("S", "R3-6", "3-6 교실", "3-6 教室", 19.8, -4.5, "classroom"),
         ("S", "CHEM", "화학실험실", "化学実験室", 9, 7, "special"), ("S", "PREP5B", "준비실", "準備室", 18, 6, "special"),
         ("S", "PHYS", "물리실험실", "物理実験室", 28, 7, "special")],
-    6: [("S", "L602", "602 강의실", "602講義室", 8, -5, "special"), ("S", "L601", "601 강의실", "601講義室", 19, -5, "special"),
-        ("S", "MUS", "음악실", "音楽室", 9, 7, "special"), ("S", "PREP6", "준비실", "準備室", 18, 6, "special"),
-        ("S", "ART", "미술실", "美術室", 28, 7, "special"), ("F", "STORE6", "창고", "倉庫", 50, 5, "special")],
+    6: [("S", "L602", "602 강의실", "602講義室", 8, -4.5, "special"), ("S", "L601", "601 강의실", "601講義室", 19, -4.5, "special"),
+        ("S", "MUS", "음악실", "音楽室", 9, 4.5, "special"), ("S", "PREP6", "준비실", "準備室", 18, 6, "special"),
+        ("S", "ART", "미술실", "美術室", 28, 4.5, "special"), ("F", "STORE6", "창고", "倉庫", 50, 5, "special")],
 }
 # 계단 (층마다 같은 자리): id, 한국어, 일본어, 붙는 복도, 위치, 옆 거리, 있는 층
 STAIRS = [("SW", "서쪽 계단", "西階段", "F", 13, 4, range(1, 6)),
@@ -144,18 +145,17 @@ with open(f"{out}/nodes.csv", "w", newline="", encoding="utf-8") as fh:
 with open(f"{out}/edges.csv", "w", newline="", encoding="utf-8") as fh:
     w = csv.writer(fh); w.writerow(["from_node", "to_node", "length", "accessible", "length_is_assumed"]); w.writerows(edges)
 
-# 이동 그룹 (가정): 쉬는 시간에 이동 수업이 있는 반
-groups = [
-    ["G01", "R1-1", "COOK", 0], ["G02", "R1-2", "SEW", 0], ["G03", "R1-3", "CHEMA", 5], ["G04", "R1-4", "PC", 0],
-    ["G05", "R1-5", "GYM", 0], ["G06", "R1-6", "PHYC", 10],
-    ["G07", "R2-1", "IT", 0], ["G08", "R2-2", "DES1", 5], ["G09", "R2-3", "LIB", 0], ["G10", "R2-4", "GYM", 0],
-    ["G11", "R2-5", "CAD1", 0], ["G12", "R2-6", "MUS", 10],
-    ["G13", "R3-1", "CHEM", 0], ["G14", "R3-2", "PHYS", 0], ["G15", "R3-3", "ART", 5], ["G16", "R3-4", "LATHE", 0],
-    ["G17", "R3-5", "BIOL", 0], ["G18", "R3-6", "WELD", 10],
-]
+# 이동 그룹: 시간표(timetable.py)에서 쉬는 시간마다 계산한다
+sys.path.insert(0, os.path.dirname(__file__))
+from partner_timetable import all_breaks
+breaks = all_breaks()
+default = max(breaks, key=lambda b: b["moving"])
 with open(f"{out}/groups.csv", "w", newline="", encoding="utf-8") as fh:
     w = csv.writer(fh); w.writerow(["group_id", "origin_node", "destination_node", "departure_time", "group_size", "speed"])
-    w.writerows([g + [30, ""] for g in groups])
+    w.writerows([[g["group_id"], g["origin_node"], g["destination_node"], g["departure_time"], g["group_size"], ""] for g in default["groups"]])
+with open(f"{out}/breaks.json", "w", encoding="utf-8") as fh:
+    json.dump({"default": default["id"], "breaks": breaks}, fh, ensure_ascii=False)
+groups = default["groups"]
 with open(f"{out}/floors.csv", "w", newline="", encoding="utf-8") as fh:
     w = csv.writer(fh); w.writerow(["floor_id", "name_ko", "name_ja", "height_m", "height_is_assumed"])
     w.writerows([[f, f"{f}층", f"{f}階", round((f - 1) * H, 2), 1] for f in FLOORS])

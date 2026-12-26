@@ -45,4 +45,6 @@ export interface Scenario {
 
 export interface InputData { nodes: Record<string, string>[]; edges: Record<string, string>[]; groups: Record<string, string>[]; floors?: Record<string, string>[] }
 
-export interface Sample extends InputData { config: Record<string, any>; stairs: StairSide[]; model_version: string }
+/** 시간표에서 계산한 쉬는 시간 하나 (예: 수 5→6교시) */
+export interface BreakInfo { id: string; day: string; after: number; label: string; label_ja: string; moving: number; groups: Record<string, string | number>[] }
+export interface Sample extends InputData { config: Record<string, any>; stairs: StairSide[]; model_version: string; breaks?: BreakInfo[]; break_default?: string }
