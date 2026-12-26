@@ -100,7 +100,7 @@ export const COLORS = ['#0a5cff', '#00a05a', '#f0a800', '#7b4fd6', '#f07c00', '#
 
 /** 나눠 나간 작은 그룹(G01-1, G01-3)은 원래 반(G01)과 같은 색을 쓴다. */
 export function groupColors(ids: string[]): string[] {
-  const parent = (id: string) => id.replace(/-\d+$/, '');
+  const parent = (id: string) => (/^[A-Za-z]/.test(id) ? id.replace(/-\d+$/, '') : id);   // G01-2 → G01, 반 이름(1-3)은 그대로
   const order: string[] = [];
   for (const id of ids) if (!order.includes(parent(id))) order.push(parent(id));
   return ids.map(id => COLORS[order.indexOf(parent(id)) % COLORS.length]);

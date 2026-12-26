@@ -158,7 +158,7 @@ def run_simulation(req: RunRequest):
         },
         "groups": [{"id": g.id, "origin": g.origin, "dest": g.dest, "dep": g.dep, "size": g.size,
                     "speed": g.speed, "path": g.path, "length": g.total, "arrival": round(g.arrival, 3),
-                    "tie_count": g.tie_count} for g in res.groups],
+                    "tie_count": g.tie_count, "cls": g.team} for g in res.groups],
         "time": {"dt": res.dt, "steps": res.S + 1, "duration": res.S * res.dt},
         # frames[s] = [[그룹 순번, 출발 노드, 도착 노드, 구간 진행률], ...]
         "frames": [[[gi[p["id"]], p["U"], p["V"], round(p["r"], 4)] for p in fr] for fr in res.frames],

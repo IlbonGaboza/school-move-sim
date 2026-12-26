@@ -85,6 +85,9 @@ def test_partner_school_runs():
         for b in s["breaks"]:
             r = client.post("/api/simulate", json={"data": {**data, "groups": b["groups"]}})
             assert r.status_code == 200, b["id"]
+            cls = {g["id"]: g["cls"] for g in r.json()["groups"]}
+            same = [e for e in r.json()["encounters"]["proximity"] if cls[e["group_a"]] == cls[e["group_b"]]]
+            assert not same, b["id"]      # 같은 반 무리끼리는 엇갈림으로 세지 않는다
             assert max(g["arrival"] for g in r.json()["groups"]) < 600, b["id"]   # 10분 쉬는 시간 안에 모두 도착
     finally:
         app_module.SAMPLE_DIR = old

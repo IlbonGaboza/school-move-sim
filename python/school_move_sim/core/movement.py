@@ -27,6 +27,7 @@ class Group:
     legs: list
     total: float
     tie_count: int
+    team: str = ""          # 선택: 같은 반(class_id). 같은 반끼리는 엇갈림으로 세지 않는다
 
     @property
     def arrival(self) -> float:

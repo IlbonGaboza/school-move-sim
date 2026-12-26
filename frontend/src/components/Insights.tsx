@@ -18,7 +18,7 @@ export function Insights() {
   const changed = JSON.stringify(easy) !== JSON.stringify(EASY0);
   const tag = done ? t.finalTag : t.soFarTag;
   const firstAt = (cell: string) => encountersOf(r).find(e => e.cell_id === cell);
-  const moving = r.groups.filter(g => g.arrival > time).length;
+  const moving = new Set(r.groups.filter(g => g.arrival > time).map(g => g.name)).size;   // 아직 이동 중인 반 수
   const lateDone = done || moving === 0;
   const delta = (a: number | undefined, b: number | undefined, fmt: (d: number) => string) => {
     if (!changed || !done || a == null || b == null || a === b) return null;

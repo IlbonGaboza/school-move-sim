@@ -13,7 +13,8 @@
   · 나머지(수준별·선택 수업) → 그 교실로 가는 몫 = 1 / (그 시간 그 반이 나온 칸 수 + 칸에 묶인 반 수), 나머지는 자기 교실에 남음
 - 3학년 선택 과목(A: C: D: E: F: G: …) → 같은 글자의 선택 교실과 자기 교실에 고르게 나뉨
 - 점심시간(4→5교시)은 쉬는 시간이 아니므로 뺀다
-- 반 학생은 한꺼번에 나가지 않고 6명 안팎씩(최대 5무리) 나뉘어 0~8분 사이에 고르게 나선다
+- 반 학생은 한꺼번에 나가지 않고 6명 안팎씩(최대 5무리) 나뉘어 0~8분 사이에 고르게 나선다.
+  계산용으로만 나눈 것이라 class_id 로 같은 반임을 표시한다: 화면에는 반 이름으로만 보이고, 같은 반끼리는 엇갈림으로 세지 않는다
 """
 from collections import defaultdict
 
@@ -370,7 +371,7 @@ def moves(d, p):
             jitter = (int(k[0]) * 7 + int(k[2]) * 11 + n * 13) % 5 * 8 - 16    # 반마다 조금씩 다르게 (-16~+16초)
             for i, sz in enumerate(sizes):
                 dep = max(0, min(DEPART_LAST, round((i + 0.5) / parts * DEPART_LAST + jitter)))
-                groups.append({"group_id": gid if parts == 1 else f"{gid}({i + 1})", "origin_node": ra, "destination_node": rb,
+                groups.append({"group_id": gid if parts == 1 else f"{gid}({i + 1})", "class_id": k, "origin_node": ra, "destination_node": rb,
                                "departure_time": dep, "group_size": sz})
             n += 1
     return groups

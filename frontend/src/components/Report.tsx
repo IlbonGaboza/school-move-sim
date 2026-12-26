@@ -70,8 +70,15 @@ export function Report() {
     // 계단
     const stairs = r.building.stairs.map(s => { const ids = new Set(s.node_ids); return { label: lang === 'ja' ? s.label_ja : s.label, n: r.groups.filter(g => g.path.some(p => ids.has(p))).reduce((a, g) => a + g.size, 0) }; });
     // 반별 이동
-    const travel = r.groups.map(g => ({ id: g.id, route: `${label(g.origin)} → ${label(g.dest)}`, dep: g.dep, dur: g.arrival - g.dep, arr: g.arrival,
-      hits: encs.filter(e => e.group_a === g.id || e.group_b === g.id).map(e => e.time_start) }));
+    // 한 반이 여러 무리로 나뉘어 있어도(class_id) 한 줄로 묶는다
+    const names = [...new Set(r.groups.map(g => g.name))];
+    const travel = names.map(nm => {
+      const mine = r.groups.filter(g => g.name === nm), first = mine[0];
+      const dests = new Set(mine.map(g => g.dest)), dep = Math.min(...mine.map(g => g.dep)), arr = Math.max(...mine.map(g => g.arrival));
+      return { id: nm, route: `${label(first.origin)} → ${label(first.dest)}${dests.size > 1 ? ` +${dests.size - 1}` : ''}`, dep, dur: arr - dep, arr,
+        segs: mine.map(g => [g.dep, g.arrival] as [number, number]),
+        hits: encs.filter(e => e.group_a === nm || e.group_b === nm).map(e => e.time_start) };
+    });
     // 반 짝
     const pm = new Map<string, { a: string; b: string; n: number; people: number }>();
     for (const e of encs) { const [a, b] = [e.group_a, e.group_b].sort(), k = a + '|' + b; const v = pm.get(k) || { a, b, n: 0, people: e.people }; v.n++; pm.set(k, v); }
@@ -109,8 +116,9 @@ export function Report() {
   const GX = (tt: number) => GL + (tt / Math.max(1, d.endTime)) * (W - GL - 16);
 
   // ── 그림 6: 반 짝 행렬
-  const ids = r.groups.map(g => g.id), pmx = new Map(d.pairs.map(p => [p.a + '|' + p.b, p.n])), pmax = Math.max(1, ...d.pairs.map(p => p.n));
-  const cs = Math.min(30, Math.floor(560 / Math.max(1, ids.length)));
+  const ids = [...new Set(r.groups.map(g => g.name))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  const pmx = new Map(d.pairs.map(p => [p.a + '|' + p.b, p.n])), pmax = Math.max(1, ...d.pairs.map(p => p.n));
+  const cs = 28, M0 = 44;   // 칸 크기 고정: 반이 많아도 글자가 겹치지 않게 (넓으면 옆으로 스크롤)
 
   const stairTot = Math.max(1, d.stairs.reduce((a, s) => a + s.n, 0)), stairMax = Math.max(1, ...d.stairs.map(s => s.n));
 
@@ -208,7 +216,8 @@ export function Report() {
           {tr.map((g, i) => (
             <g key={g.id} transform={`translate(0 ${i * rowH + 4})`}>
               <text x={8} y={14} className="ax ax-l"><tspan className="gid">{g.id}</tspan> {g.route}</text>
-              <rect x={GX(g.dep)} y={4} width={Math.max(2, GX(g.dep + g.dur) - GX(g.dep))} height={12} rx={3} className="gbar"><title>{`${g.id} ${g.route}: ${fmtTime(g.dep)} → ${fmtTime(g.dep + g.dur)} (${Math.round(g.dur)}s)`}</title></rect>
+              <line x1={GX(g.dep)} x2={GX(g.arr)} y1={10} y2={10} className="gspan" />
+              {g.segs.map(([a, b], k) => <rect key={k} x={GX(a)} y={4} width={Math.max(2, GX(b) - GX(a))} height={12} rx={3} className="gbar"><title>{`${g.id} ${g.route}: ${fmtTime(a)} → ${fmtTime(b)} (${Math.round(b - a)}s)`}</title></rect>)}
               {g.hits.map((h, k) => <circle key={k} cx={GX(h)} cy={10} r={4} className="hit" onClick={() => go(h)}><title>{fmtTime(h)}</title></circle>)}
             </g>))}
         </svg></div>
@@ -216,16 +225,17 @@ export function Report() {
 
       <Figure n={6} title={rt.f6} sub={rt.f6s} label={rt.interp} interp={rt.i6(f)}>
         <div className="matrix-wrap">
-          <svg className="matrix" viewBox={`0 0 ${60 + ids.length * cs} ${60 + ids.length * cs}`} style={{ maxWidth: 60 + ids.length * cs * 1.6 }} role="img" aria-label={rt.f6}>
+          <svg className="matrix" viewBox={`0 0 ${M0 + ids.length * cs} ${M0 + ids.length * cs}`} style={{ width: M0 + ids.length * cs, maxWidth: 'none' }} role="img" aria-label={rt.f6}>
             {ids.map((id, i) => <g key={id}>
-              <text x={56} y={60 + i * cs + cs * 0.65} className="ax ax-y">{id}</text>
-              <text transform={`translate(${60 + i * cs + cs * 0.6} 56) rotate(-60)`} className="ax ax-l">{id}</text>
+              <text x={M0 - 6} y={M0 + i * cs + cs / 2} className="mx-lab mx-y">{id}</text>
+              <text x={M0 + i * cs + (cs - 2) / 2} y={M0 - 8} className="mx-lab mx-x">{id}</text>
             </g>)}
             {ids.map((a, i) => ids.map((b, j) => {
-              if (i === j) return <rect key={a + b} x={60 + j * cs} y={60 + i * cs} width={cs - 2} height={cs - 2} fill="#f1f3f2" />;
+              if (i === j) return <rect key={a + b} x={M0 + j * cs} y={M0 + i * cs} width={cs - 2} height={cs - 2} fill="#f1f3f2" />;
               const k = [a, b].sort().join('|'), v = pmx.get(k) || 0;
-              return <rect key={a + b} x={60 + j * cs} y={60 + i * cs} width={cs - 2} height={cs - 2} rx={2} fill={v ? greens(v / pmax) : '#f6f8f7'}>
-                <title>{`${a}–${b}: ${v}`}</title></rect>;
+              return <g key={a + b}><rect x={M0 + j * cs} y={M0 + i * cs} width={cs - 2} height={cs - 2} rx={2} fill={v ? greens(v / pmax) : '#f6f8f7'}>
+                <title>{`${a}–${b}: ${v}`}</title></rect>
+                {v > 0 && <text x={M0 + j * cs + (cs - 2) / 2} y={M0 + i * cs + cs / 2} className={`mx-v${v / pmax > 0.55 ? ' on' : ''}`}>{v}</text>}</g>;
             }))}
           </svg>
         </div>

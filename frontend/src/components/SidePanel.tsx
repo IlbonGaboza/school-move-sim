@@ -17,18 +17,23 @@ export function GroupList() {
   const L = useLayout();
   const { result: r, time, lang, selectedGroup, selectGroup } = useStore();
   if (!r || !L) return null;
-  const colors = groupColors(r.groups.map(g => g.id));
+  const colors = groupColors(r.groups.map(g => g.name));
+  const seen = new Set<string>();
   return (
     <div className="glist-box">
       <h3>{t.groups}</h3>
       <ul className="glist">
         {r.groups.map((g, i) => {
-          const st = time < g.dep ? 'waiting' : time >= g.arrival ? 'arrived' : 'moving';
-          const o = L.node.get(g.origin)!, d = L.node.get(g.dest)!;
+          if (seen.has(g.name)) return null;
+          seen.add(g.name);
+          const mine = r.groups.filter(x => x.name === g.name);
+          const dep = Math.min(...mine.map(x => x.dep)), arr = Math.max(...mine.map(x => x.arrival));
+          const st = time < dep ? 'waiting' : time >= arr ? 'arrived' : 'moving';
+          const o = L.node.get(g.origin)!, d = L.node.get(g.dest)!, more = new Set(mine.map(x => x.dest)).size - 1;
           return (
-            <li key={g.id}><button aria-pressed={selectedGroup === g.id} onClick={() => selectGroup(g.id)}>
-              <i style={{ background: colors[i] }} /><b>{g.id}</b>
-              <span>{nodeLabel(o, lang)} → {nodeLabel(d, lang)} <em>{g.size}{t.people}</em></span>
+            <li key={g.name}><button aria-pressed={selectedGroup === g.name} onClick={() => selectGroup(g.name)}>
+              <i style={{ background: colors[i] }} /><b>{g.name}</b>
+              <span>{nodeLabel(o, lang)} → {nodeLabel(d, lang)}{more > 0 ? ` +${more}` : ''} <em>{mine.reduce((a, x) => a + x.size, 0)}{t.people}</em></span>
               <span className={`st ${st}`}>{t[st]}</span>
             </button></li>
           );

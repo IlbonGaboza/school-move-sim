@@ -90,7 +90,7 @@ export function Scene3D() {
     scene.add(sun, sun.target);
 
     // 학생
-    const colors = groupColors(r.groups.map(g => g.id)).map(c => new THREE.Color(c));
+    const colors = groupColors(r.groups.map(g => g.name)).map(c => new THREE.Color(c));
     const crowd = new Crowd(r, plan, colors, renderer);
     scene.add(crowd.group);
 
@@ -205,12 +205,45 @@ export function Scene3D() {
     const L2 = makeLayout(r);
     const goalT = new THREE.Vector3(), goalP = new THREE.Vector3();
     let raf = 0;
+    // 키보드로 걸어 다니기: W·A·S·D 앞뒤좌우, Q·E 아래위, Shift 빠르게 (입력칸에 글을 쓸 때는 무시)
+    const keys = new Set<string>();
+    const MOVE = new Set(['w', 'a', 's', 'd', 'q', 'e', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright']);
+    const typing = (el: EventTarget | null) => el instanceof HTMLElement && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
+    const onDown = (e: KeyboardEvent) => {
+      if (typing(e.target) || e.ctrlKey || e.metaKey || e.altKey) return;
+      const k = e.key.toLowerCase();
+      if (MOVE.has(k)) { keys.add(k); e.preventDefault(); } else if (k === 'shift') keys.add(k);
+    };
+    const onUp = (e: KeyboardEvent) => { keys.delete(e.key.toLowerCase()); };
+    const onBlur = () => keys.clear();
+    window.addEventListener('keydown', onDown); window.addEventListener('keyup', onUp); window.addEventListener('blur', onBlur);
+    let lastNow = performance.now();
+    const fwd = new THREE.Vector3(), right = new THREE.Vector3(), step = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
+
     const loop = (now: number) => {
+      const dtk = Math.min(0.1, (now - lastNow) / 1000); lastNow = now;
+      if ([...keys].some(k => MOVE.has(k))) {
+        camera.getWorldDirection(fwd); fwd.y = 0;
+        if (fwd.lengthSq() < 1e-6) fwd.set(0, 0, -1);
+        fwd.normalize(); right.crossVectors(fwd, UP).normalize();
+        const has = (...ks: string[]) => (ks.some(k => keys.has(k)) ? 1 : 0);
+        step.set(0, 0, 0)
+          .addScaledVector(fwd, has('w', 'arrowup') - has('s', 'arrowdown'))
+          .addScaledVector(right, has('d', 'arrowright') - has('a', 'arrowleft'))
+          .addScaledVector(UP, has('e') - has('q'));
+        if (step.lengthSq() > 0) {
+          const speed = Math.max(6, controls.getDistance() * 0.7) * (keys.has('shift') ? 2.5 : 1);
+          step.normalize().multiplyScalar(speed * dtk);
+          camera.position.add(step); controls.target.add(step);
+          if (controls.target.y < -1) { const d = -1 - controls.target.y; controls.target.y += d; camera.position.y += d; }
+          lastTouch = now;            // 직접 움직이는 동안 카메라가 제자리로 돌아가지 않게
+        }
+      }
       const s = useStore.getState(), time = s.time;
       if (s.selectedGroup !== lastSel) {
         lastSel = s.selectedGroup;
         if (route) { scene.remove(route); route.geometry.dispose(); route = null; }
-        const gi = r.groups.findIndex(g => g.id === lastSel);
+        const gi = r.groups.findIndex(g => g.name === lastSel);
         if (gi >= 0) {
           const pts: THREE.Vector3[] = [];
           for (let tt = r.groups[gi].dep; tt <= r.groups[gi].arrival; tt += r.time.dt) { const q = crowd.pos(gi, tt); if (q) pts.push(new THREE.Vector3(q.p[0], q.p[1] + 0.25, q.p[2])); }
@@ -220,7 +253,7 @@ export function Scene3D() {
           }
         }
       }
-      const selIdx = r.groups.findIndex(g => g.id === s.selectedGroup);
+      const selIdx = r.groups.findIndex(g => g.name === s.selectedGroup);
 
       // 지금까지 만난 곳 → 바닥 색
       const maxY = typeof curMode === 'number' ? plan.floorY(curMode) + 2.6 : Infinity;
@@ -281,6 +314,7 @@ export function Scene3D() {
 
     return () => {
       cancelAnimationFrame(raf); ro.disconnect(); controls.dispose(); crowd.dispose(); ctl.current = null;
+      window.removeEventListener('keydown', onDown); window.removeEventListener('keyup', onUp); window.removeEventListener('blur', onBlur);
       scene.traverse(o => {
         const m = o as THREE.Mesh;
         m.geometry?.dispose?.();
