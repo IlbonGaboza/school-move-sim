@@ -85,6 +85,6 @@ def test_partner_school_runs():
         for b in s["breaks"]:
             r = client.post("/api/simulate", json={"data": {**data, "groups": b["groups"]}})
             assert r.status_code == 200, b["id"]
-            assert max(g["arrival"] for g in r.json()["groups"]) < 240, b["id"]   # 10분 쉬는 시간 중 4분 안에 모두 도착
+            assert max(g["arrival"] for g in r.json()["groups"]) < 600, b["id"]   # 10분 쉬는 시간 안에 모두 도착
     finally:
         app_module.SAMPLE_DIR = old

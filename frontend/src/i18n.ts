@@ -1,6 +1,6 @@
 /** 받침에 따라 조사 고르기: 숫자·영문으로 끝나는 이름(G09-1, 3-1반)도 읽는 소리로 판단 */
 export function josa(word: string, noFinal: string, withFinal: string) {
-  const c = word.trim().slice(-1);
+  const c = word.trim().replace(/[)\]\s]+$/, '').slice(-1);   // '3-6(2)' → 2 로 판단
   if (!c) return noFinal;
   const code = c.charCodeAt(0);
   let has: boolean;

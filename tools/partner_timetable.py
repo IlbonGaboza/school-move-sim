@@ -13,6 +13,7 @@
   · 나머지(수준별·선택 수업) → 그 교실로 가는 몫 = 1 / (그 시간 그 반이 나온 칸 수 + 칸에 묶인 반 수), 나머지는 자기 교실에 남음
 - 3학년 선택 과목(A: C: D: E: F: G: …) → 같은 글자의 선택 교실과 자기 교실에 고르게 나뉨
 - 점심시간(4→5교시)은 쉬는 시간이 아니므로 뺀다
+- 반 학생은 한꺼번에 나가지 않고 6명 안팎씩(최대 5무리) 나뉘어 0~8분 사이에 고르게 나선다
 """
 from collections import defaultdict
 
@@ -23,6 +24,7 @@ CLASSES = [f"{g}-{c}" for g in (1, 2, 3) for c in range(1, 7)]
 SIZE = {k: (40 if k.endswith("-1") else 31) for k in CLASSES}
 HOME = {k: f"R{k}" for k in CLASSES}
 BREAKS_AFTER = [1, 2, 3, 5, 6]   # 4→5 는 점심시간
+DEPART_LAST = 480                # 쉬는 시간 10분 중 나서는 시간대: 0~8분
 
 _T = """
 1-1 mon 音美 ^ 数IA 現国 言文 理数化 数IB
@@ -361,10 +363,15 @@ def moves(d, p):
             if size < 1:
                 continue
             gid = k if n == 0 else f"{k}{'abcdefghijklmnop'[n]}"
-            # 종이 치고 0~60초 사이에 나선다 (반마다 조금씩 다르게)
-            dep = (int(k[0]) * 7 + int(k[2]) * 11 + n * 13) % 5 * 15
-            groups.append({"group_id": gid, "origin_node": ra, "destination_node": rb,
-                           "departure_time": dep, "group_size": size})
+            # 종이 치자마자 다 같이 나가지 않는다: 몇 명씩 나눠서 10분 동안 나선다.
+            # 다음 수업 전에 도착하도록 마지막 무리는 8분(480초)쯤 나선다.
+            parts = min(5, max(1, round(size / 6)))
+            sizes = [size // parts + (1 if i < size % parts else 0) for i in range(parts)]
+            jitter = (int(k[0]) * 7 + int(k[2]) * 11 + n * 13) % 5 * 8 - 16    # 반마다 조금씩 다르게 (-16~+16초)
+            for i, sz in enumerate(sizes):
+                dep = max(0, min(DEPART_LAST, round((i + 0.5) / parts * DEPART_LAST + jitter)))
+                groups.append({"group_id": gid if parts == 1 else f"{gid}({i + 1})", "origin_node": ra, "destination_node": rb,
+                               "departure_time": dep, "group_size": sz})
             n += 1
     return groups
 

@@ -160,7 +160,7 @@ with open(f"{out}/floors.csv", "w", newline="", encoding="utf-8") as fh:
     w = csv.writer(fh); w.writerow(["floor_id", "name_ko", "name_ja", "height_m", "height_is_assumed"])
     w.writerows([[f, f"{f}층", f"{f}階", round((f - 1) * H, 2), 1] for f in FLOORS])
 config = {"simulation_step_seconds": 1, "cell_size": 2.0, "merge_time_tolerance_seconds": 2, "default_speed": 1.2,
-          "simulation_duration": 240, "path_tie_rule": "fixed", "random_seed": 42, "merge_mode": "proximity"}
+          "simulation_duration": 600, "path_tie_rule": "fixed", "random_seed": 42, "merge_mode": "proximity"}
 with open(f"{out}/config.json", "w", encoding="utf-8") as fh:
     json.dump(config, fh, indent=2, ensure_ascii=False)
 print(len(nodes), "nodes", len(edges), "edges", len(groups), "groups")
