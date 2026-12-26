@@ -32,6 +32,13 @@ def build_nodes(nodes_in) -> dict:
             "x": float(n["x"]),
             "y": float(n["y"]),
         }
+        # 선택: 방 크기 (3D 화면이 방을 그릴 때만 쓴다. 계산에는 쓰지 않는다)
+        for k, key in (("width_m", "w"), ("depth_m", "d")):
+            try:
+                v = float(n.get(k) or "")
+                if v > 0: nodes[n["node_id"]][key] = v
+            except ValueError:
+                pass
     return nodes
 
 

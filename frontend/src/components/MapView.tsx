@@ -30,6 +30,7 @@ export function MapView() {
   const staticSvg = useMemo(() => {
     if (!r || !L) return null;
     const live = new Set<string>(r.building.edges.flatMap(e => [e.a, e.b]));
+    const used = new Set<string>(r.groups.flatMap(g => [g.origin, g.dest]));
     return (
       <g>
         {L.floors.map(f => { const b = L.bands.get(f)!; return (
@@ -53,9 +54,16 @@ export function MapView() {
               <text x={x} y={y + 5.6} className={closed ? 'n-sub closed' : 'n-sub'}>{closed ? t.closed : t.stairs}</text>
             </g>);
           }
-          const sp = n.type !== 'classroom', w = sp ? 11 : 8, lab = nodeLabel(n, lang);
+          const sp = n.type !== 'classroom', lab = nodeLabel(n, lang);
+          // 이름은 이번 쉬는 시간에 오가는 방과 교실 번호만. 나머지는 작은 칸 + 마우스를 올리면 이름
+          if (sp && !used.has(n.id)) return (<g key={n.id} className="n-quiet">
+            <title>{lab}</title>
+            <rect x={x - 1.6} y={y - 1.6} width={3.2} height={3.2} rx={0.5} className="n-room sp quiet" />
+          </g>);
+          const w = sp ? Math.min(14, 2.2 + lab.length * 1.55) : 6.4;
           return (<g key={n.id}>
-            <rect x={x - w / 2} y={y - 2.6} width={w} height={5.2} rx={1} className={sp ? 'n-room sp' : 'n-room'} />
+            <title>{lab}</title>
+            <rect x={x - w / 2} y={y - 2.4} width={w} height={4.8} rx={1} className={sp ? 'n-room sp used' : 'n-room'} />
             <text x={x} y={y + 1} className={sp ? 'n-lab sp' : 'n-lab'}>{sp ? lab : lab.split(' ')[0]}</text>
           </g>);
         })}
