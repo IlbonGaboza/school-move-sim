@@ -95,7 +95,8 @@ export function makePlan(r: SimResult): Plan {
     list.forEach((q, i) => {
       const spec = q.n.type === 'classroom' ? theme.classroom : theme.special;
       const gp = i > 0 ? q.along - list[i - 1].along : Infinity, gn = i < list.length - 1 ? list[i + 1].along - q.along : Infinity;
-      const W = Math.min(spec.width, gp, gn), D = Math.max(spec.depth, q.dist + 2);
+      // 데이터에 방 크기가 있으면 그대로, 없으면 이웃 방과의 간격으로 어림
+      const W = q.n.w ?? Math.min(spec.width, gp, gn), D = q.n.d ?? Math.max(spec.depth, q.dist + 2);
       const R = rect(q.o, q.d, q.l, cw / 2, cw / 2 + D, -W / 2, W / 2, q.n.type === 'classroom' ? 'classroom' : 'special', q.n.id, q.n.floor, height(q.n.floor), q.n);
       rooms.set(q.n.id, { rect: R, center: add(q.o, q.d, cw / 2 + D / 2), inner: { a0: cw / 2 + 0.8, a1: cw / 2 + D - 0.8, b0: -W / 2 + 0.8, b1: W / 2 - 0.8 }, o: q.o, d: q.d, l: q.l });
     });

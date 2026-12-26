@@ -1,7 +1,7 @@
 // FastAPI /api/simulate 응답 모양 (server/app.py 와 맞춘다)
 export type MergeMode = 'overlap' | 'proximity';
 
-export interface NodeInfo { id: string; floor: number; type: string; label: string; label_ja: string; x: number; y: number }
+export interface NodeInfo { id: string; floor: number; type: string; label: string; label_ja: string; x: number; y: number; /** 방 폭·깊이(m), 데이터에 있을 때만 */ w?: number; d?: number }
 export interface EdgeInfo { id: string; a: string; b: string; length: number; n: number }
 export interface StairSide { key: string; label: string; label_ja: string; node_ids: string[] }
 export interface GroupInfo {

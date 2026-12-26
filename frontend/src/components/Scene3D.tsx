@@ -96,8 +96,10 @@ export function Scene3D() {
 
     // 이름표 (단면·층별 보기에서만)
     const labels: { s: THREE.Sprite; floor: number }[] = [];
+    const used = new Set<string>(r.groups.flatMap(g => [g.origin, g.dest]));
     for (const L of B.labels) {
       const n = L.node, big = n.type !== 'classroom';
+      if (big && !used.has(n.id)) continue;   // 이번 쉬는 시간에 오가는 방만 이름표
       const s = labelSprite(big ? nodeLabel(n, lang) : nodeLabel(n, lang).split(' ')[0], big ? 1.6 : 1.3);
       s.position.copy(L.pos); scene.add(s); labels.push({ s, floor: L.floor });
     }

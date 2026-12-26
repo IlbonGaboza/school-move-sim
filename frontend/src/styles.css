@@ -153,6 +153,9 @@ button.ans:hover { background: #fbfdff; }
 .n-stair { fill: var(--amber); } .n-stair.closed { fill: #b9c2cf; }
 .n-sub { font-size: 2.3px; text-anchor: middle; fill: var(--mute); } .n-sub.closed { fill: var(--coral-d); font-weight: 600; }
 .n-room { fill: #fff8e8; stroke: var(--ink); stroke-width: .35; } .n-room.sp { fill: #eef0ff; stroke-width: .5; }
+.n-room.quiet { fill: #e3e8e5; stroke: #b9c4bf; stroke-width: .25; }
+.n-quiet { cursor: help; } .n-quiet:hover .n-room.quiet { fill: #cfe0ff; stroke: var(--ink); }
+.n-room.sp.used { fill: #eef0ff; }
 .n-lab { font-size: 2.6px; font-weight: 500; text-anchor: middle; fill: var(--ink); } .n-lab.sp { font-weight: 600; font-size: 2.7px; }
 .heat { fill: var(--coral); }
 .route { fill: none; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; opacity: .55; }
