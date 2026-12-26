@@ -3,7 +3,7 @@ import { useStore, type Page } from './store';
 import { useT } from './hooks';
 import { Footer, Header } from './components/Header';
 import { Insights } from './components/Insights';
-import { OptionPanel, useOptionDefs } from './components/Options';
+import { BreakPicker, OptionPanel, useOptionDefs } from './components/Options';
 import { EASY0 } from './store';
 import { Clock } from './components/Icons';
 import { fmtTime } from './lib/geometry';
@@ -61,6 +61,7 @@ function PlayPage({ shown, can3d }: { shown: '2d' | '3d'; can3d: boolean }) {
       </div>
       <aside className="play-side">
         <h2 className="question">{t.question}</h2>
+        {mode === 'easy' && <BreakPicker />}
         <Insights />
         {mode === 'easy' && <OptionPanel />}
         {mode === 'research' && <GroupList />}

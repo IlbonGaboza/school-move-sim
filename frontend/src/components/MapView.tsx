@@ -40,6 +40,7 @@ export function MapView() {
         {r.building.edges.map(e => {
           const A = L.node.get(e.a)!, B = L.node.get(e.b)!, [ax, ay] = L.PN(e.a), [bx, by] = L.PN(e.b);
           const stair = A.floor !== B.floor, corr = A.type === 'corridor' && B.type === 'corridor';
+          if (stair && L.grid) return null;
           return <line key={e.id} x1={ax} y1={ay} x2={bx} y2={by} className={stair ? 'e-stair' : corr ? 'e-corr' : 'e-room'} />;
         })}
         {r.building.nodes.map(n => {
@@ -108,8 +109,10 @@ export function MapView() {
         {[...so].map(([cid, n]) => { const [x, y] = cellXY(r, L, cid); return (
           <circle key={cid} cx={x} cy={y} r={1.2 + 2.6 * n / mx} className="heat" style={{ opacity: 0.25 + 0.45 * n / mx }} />); })}
         {sel >= 0 && (
-          <polyline points={r.groups[sel].path.map(id => L.PN(id).join(',')).join(' ')} className="route"
-            style={{ stroke: colors[sel] }} />
+          <g>{r.groups[sel].path.reduce<string[][]>((segs, id, k, path) => {
+            if (k === 0 || (L.grid && L.node.get(path[k - 1])!.floor !== L.node.get(id)!.floor)) segs.push([]);
+            segs[segs.length - 1].push(id); return segs;
+          }, []).map((seg, k) => <polyline key={k} points={seg.map(id => L.PN(id).join(',')).join(' ')} className="route" style={{ stroke: colors[sel] }} />)}</g>
         )}
         {fx && <circle cx={fx[0]} cy={fx[1]} r={4.2} className="focus-ring" />}
         {spot && (() => { const p = spot.cell ? cellXY(r, L, spot.cell) : spot.node ? L.PN(spot.node) : null; return p ? (

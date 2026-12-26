@@ -11,6 +11,8 @@ export interface Layout {
   node: Map<string, NodeInfo>;
   P: (x: number, y: number, f: number) => [number, number];
   PN: (id: string) => [number, number];
+  /** 층을 바둑판처럼 놓았는지 (층 사이 선을 긋지 않는다) */
+  grid: boolean;
 }
 
 /** 층마다 띠 하나. 층을 세로로 쌓으면 너무 길어지는 학교(본관+특별동처럼 남북으로 긴 학교)는 층을 가로로 나란히 놓는다. */
@@ -24,9 +26,14 @@ export function makeLayout(r: SimResult, orient: 'auto' | 'stack' = 'auto'): Lay
   const bands = new Map<number, { top: number; left: number; hi: number; h: number }>();
   let W: number, H: number;
   if (side) {
-    const hi = Math.max(...[...ext.values()].map(e => e.hi)), lo = Math.min(...[...ext.values()].map(e => e.lo));
-    [...floors].reverse().forEach((f, i) => bands.set(f, { top: 0, left: i * (w + 4), hi, h: hi - lo }));   // 1층이 왼쪽
-    W = floors.length * (w + 4) - 4; H = hi - lo;
+    // 층을 바둑판처럼 놓는다: 화면 비율(약 1.7:1)에 가장 가까운 열 수. 아래 줄이 낮은 층, 왼쪽부터.
+    const hi = Math.max(...[...ext.values()].map(e => e.hi)), lo = Math.min(...[...ext.values()].map(e => e.lo)), bh = hi - lo;
+    const n = floors.length;
+    let cols = n, best = Infinity;
+    for (let c = 1; c <= n; c++) { const rows = Math.ceil(n / c), a = (c * (w + 4) - 4) / (rows * (bh + 4) - 4); const d = Math.abs(Math.log(a / 1.7)); if (d < best) { best = d; cols = c; } }
+    const rows = Math.ceil(n / cols);
+    [...floors].reverse().forEach((f, i) => { const r = rows - 1 - Math.floor(i / cols), c = i % cols; bands.set(f, { top: r * (bh + 4), left: c * (w + 4), hi, h: bh }); });
+    W = Math.min(n, cols) * (w + 4) - 4; H = rows * (bh + 4) - 4;
   } else {
     let top = 0;
     for (const f of floors) { const e = ext.get(f)!; bands.set(f, { top, left: 0, hi: e.hi, h: e.hi - e.lo }); top += e.hi - e.lo + 3; }
@@ -34,7 +41,7 @@ export function makeLayout(r: SimResult, orient: 'auto' | 'stack' = 'auto'): Lay
   }
   const P = (x: number, y: number, f: number): [number, number] => { const b = bands.get(f)!; return [b.left + x - x0, b.top + (b.hi - y)]; };
   const PN = (id: string) => { const n = node.get(id)!; return P(n.x, n.y, n.floor); };
-  return { W, H, floors, bands, x0, node, P, PN, bandW: w };
+  return { W, H, floors, bands, x0, node, P, PN, bandW: w, grid: side };
 }
 
 export function cellXY(r: SimResult, L: Layout, cid: string): [number, number] {
@@ -52,6 +59,8 @@ export function positionsAt(r: SimResult, L: Layout, t: number): Map<number, [nu
     const m = new Map<number, [number, number]>();
     for (const [gi, U, V, rr] of fr || []) {
       const [ux, uy] = L.PN(U), [vx, vy] = L.PN(V);
+      // 바둑판 배치에서는 층 사이를 가로지르지 않고, 계단에서 다음 층 계단으로 건너뛴다
+      if (L.grid && L.node.get(U)!.floor !== L.node.get(V)!.floor) { m.set(gi, rr < 0.5 ? [ux, uy] : [vx, vy]); continue; }
       m.set(gi, [ux + (vx - ux) * rr, uy + (vy - uy) * rr]);
     }
     return m;

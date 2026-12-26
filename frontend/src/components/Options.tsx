@@ -48,3 +48,35 @@ export function OptionPanel() {
     </div>
   );
 }
+
+/** 쉬는 시간 고르기: 요일 + 몇 교시 뒤. 시간표가 있는 학교에서만 보인다. */
+export function BreakPicker() {
+  const t = useT();
+  const { sample, breakId, setBreak, loading, lang } = useStore();
+  const breaks = sample?.breaks;
+  if (!breaks?.length) return null;
+  const cur = breaks.find(b => b.id === breakId) ?? breaks[0];
+  const days = [...new Set(breaks.map(b => b.day))];
+  const ofDay = breaks.filter(b => b.day === cur.day);
+  const pick = (id: string) => { if (id !== breakId && !loading) setBreak(id); };
+  return (
+    <div className="brk">
+      <div className="brk-head"><b>{t.brkTitle}</b><span>{t.brkMoving(cur.moving)}</span></div>
+      <div className="brk-days" role="group" aria-label={t.brkTitle}>
+        {days.map(d => {
+          const first = breaks.filter(b => b.day === d).find(b => b.after === cur.after) ?? breaks.find(b => b.day === d)!;
+          return <button key={d} aria-pressed={d === cur.day} disabled={loading} onClick={() => pick(first.id)}>{t.dayName[d as keyof typeof t.dayName]}</button>;
+        })}
+      </div>
+      <div className="brk-periods">
+        {ofDay.map(b => (
+          <button key={b.id} aria-pressed={b.id === cur.id} disabled={loading} onClick={() => pick(b.id)}>
+            {t.brkAfter(b.after)}<em>{b.moving}{t.people}</em>
+          </button>
+        ))}
+      </div>
+      {sample?.break_default === cur.id && <small className="brk-note">{t.brkBusiest}</small>}
+      <span className="sr-only">{lang === 'ja' ? cur.label_ja : cur.label}</span>
+    </div>
+  );
+}

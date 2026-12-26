@@ -88,7 +88,8 @@ svg { flex: none; }
 .map2d .map { width: 100%; height: 100%; }
 .scene3d { position: relative; width: 100%; height: 100%; }
 .scene-host { position: absolute; inset: 0; overflow: hidden; }
-.play-side { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+.play-side { display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+.play-side .btn.next { position: sticky; bottom: 0; flex-shrink: 0; }
 .question { font-size: 19px; line-height: 1.35; font-weight: 650; margin: 0; letter-spacing: -0.02em; }
 .answers { display: grid; gap: 8px; }
 .ans { display: grid; gap: 0; text-align: start; background: var(--card); border: 1px solid var(--edge); border-radius: var(--r-lg); padding: 8px 12px; box-shadow: var(--lift); transition: box-shadow .2s, background .2s; }
@@ -530,3 +531,21 @@ main { overflow-x: clip; }
 }
 /* 일본어는 낱말(구) 단위로 줄바꿈 (지원하는 브라우저에서) */
 html[lang=ja] :is(h1, h2, h3, .hero-title, .question, .fig-head h3) { word-break: auto-phrase; }
+
+/* 쉬는 시간 고르기: 시간표 한 줄처럼 */
+.brk { display: grid; gap: 6px; padding: 10px 0 12px; border-bottom: 1px solid var(--edge); }
+.brk-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: 14px; }
+.brk-head b { font-weight: 650; }
+.brk-head span { font-size: 12.5px; color: var(--mute); }
+.brk-days { display: grid; grid-template-columns: repeat(5, 1fr); border: 1px solid var(--line); border-radius: 5px; overflow: hidden; background: #fff; }
+.brk-days button { border: 0; border-left: 1px solid var(--line); background: none; padding: 5px 0; font-size: 13.5px; font-weight: 600; min-height: 32px; }
+.brk-days button:first-child { border-left: 0; }
+.brk-days button[aria-pressed=true] { background: var(--board); color: #fff; }
+.brk-periods { display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px; }
+.brk-periods button { border: 1px solid var(--line); background: #fff; border-radius: 4px; padding: 4px 2px; font-size: 12px; font-weight: 500; display: grid; gap: 1px; line-height: 1.2; min-height: 40px; }
+.brk-periods button em { font-style: normal; font-size: 11px; color: var(--mute); }
+.brk-periods button[aria-pressed=true] { border-color: var(--board); box-shadow: inset 0 -3px 0 var(--chalk, #f2c94c); font-weight: 650; }
+.brk-note { font-size: 11.5px; color: var(--mute); }
+.exp .brk { margin-bottom: 4px; }
+.exp .brk-periods button, .exp .brk-days button { font-size: 14px; min-height: 40px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

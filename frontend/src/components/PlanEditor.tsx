@@ -8,11 +8,11 @@ const num = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 
 export function PlanEditor() {
   const t = useT();
-  const { sample, plan, runPlan, loading, lang, easy } = useStore();
-  const orig = (sample?.groups || []) as unknown as Row[];
+  const { sample, plan, runPlan, loading, lang, easy, breakId, origGroups } = useStore();
+  const orig = useMemo(() => origGroups() as unknown as Row[], [sample, breakId]); // eslint-disable-line react-hooks/exhaustive-deps
   const [rows, setRows] = useState<Row[]>(() => (plan || orig).map(r => ({ ...r })));
   const [allTo, setAllTo] = useState('');
-  useEffect(() => { if (!plan) setRows(orig.map(r => ({ ...r }))); }, [plan, sample]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!plan) setRows(orig.map(r => ({ ...r }))); }, [plan, orig]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const rooms = useMemo(() => (sample?.nodes || []).filter(n => n.node_type !== 'corridor' && n.node_type !== 'stairs')
     .map(n => ({ id: String(n.node_id), label: String((lang === 'ja' && n.label_ja) || n.label || n.node_id) })), [sample, lang]);

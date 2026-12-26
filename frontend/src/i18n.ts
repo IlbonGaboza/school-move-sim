@@ -1,6 +1,6 @@
 /** 받침에 따라 조사 고르기: 숫자·영문으로 끝나는 이름(G09-1, 3-1반)도 읽는 소리로 판단 */
 export function josa(word: string, noFinal: string, withFinal: string) {
-  const c = word.trim().slice(-1);
+  const c = word.trim().replace(/[)\]\s]+$/, '').slice(-1);   // '3-6(2)' → 2 로 판단
   if (!c) return noFinal;
   const code = c.charCodeAt(0);
   let has: boolean;
@@ -21,7 +21,7 @@ const ko = {
   footNote: '한일 공동연구 · 교내 학생 이동 시뮬레이션',
   navLabel: '화면', navPlay: '시뮬레이션', navReport: '분석 리포트', navExp: '해결책 실험', navResearch: '연구자 설정',
   toReport: '결과 리포트 보기', toExp: '해결책 실험해 보기', backToPlay: '시뮬레이션에서 보기',
-  sample: '지금 보이는 학교와 반 정보는 모두 예시용 가정 데이터예요.', sampleShort: '예시 데이터',
+  sample: '학교 모양은 일본 협력 학교 도면, 반 이동은 실제 시간표를 따랐어요. 나뉘는 수업에서 몇 명이 어디로 가는지는 어림값이에요.', sampleShort: '실제 도면·시간표 기반',
   play: '재생', pause: '일시정지', restart: '처음부터', speed: '재생 속도', autoPause: '엇갈릴 때 잠깐 멈추기',
   view2d: '2D 지도', view3d: '3D 학교',
   vOutside: '외관', vCut: '단면', vAnalysis: '분석 색', vAnalysisHint: '건물 색을 빼고 엇갈린 곳만 진하게 보여요',
@@ -55,7 +55,8 @@ const ko = {
   soFarTag: '지금까지', finalTag: '결과',
   planTitle: '반 이동 계획 바꾸기', planSub: '반마다 도착지·출발 시각·인원을 바꿔 나만의 시나리오를 만들어요.', colClass: '반', colFrom: '출발', colTo: '도착', colDep: '출발(초)', colSize: '인원',
   runPlan: '이 계획으로 돌려보기', resetPlan: '원래 계획으로', presets: '빠른 시나리오', pAll: '모두 한 곳으로', pBig: '인원 20% 늘리기', pEarly: '모두 종 치자마자', planChanged: (n: number) => `${n}칸 바뀜`, planOn: '바뀐 반 계획', seeSim: '시뮬레이션에서 보기', condTitle: '조건', resultTitle: '결과 비교',
-  condNow: '바뀐 조건', optTitle: '조건 바꿔보기', recalc: '다시 계산 중…', vsBase: '처음보다', movingN: (n: number) => `이동 중 ${n}반`, tapToSee: '누르면 위치 표시', hintShort: '끌어서 회전 · 휠로 확대 · 학생 모습은 연출',
+  condNow: '바뀐 조건', optTitle: '조건 바꿔보기', recalc: '다시 계산 중…', vsBase: '처음보다', movingN: (n: number) => `이동 중 ${n}무리`,
+  brkTitle: '쉬는 시간 고르기', brkMoving: (n: number) => `이동하는 학생 ${n}명`, brkAfter: (p: number) => `${p}→${p + 1}교시`, brkBusiest: '이동하는 학생이 가장 많은 쉬는 시간이에요.', dayName: { mon: '월', tue: '화', wed: '수', thu: '목', fri: '금' }, tapToSee: '누르면 위치 표시', hintShort: '끌어서 회전 · 휠로 확대 · 학생 모습은 연출',
   ansMeet: '가장 많이 엇갈리는 곳', ansPeak: '한꺼번에 가장 많이 지나는 곳', ansLate: '가장 늦게 도착하는 반',
   peopleAt: (n: number) => `${n}명이 같이`, arriveAt: (t: string) => `${t}에 도착`,
   expTitle: '해결책 실험', expSub: '조건을 하나씩 바꿔 보고, 엇갈림과 몰림이 어떻게 달라지는지 비교해 보세요.',
@@ -94,7 +95,7 @@ const ja: Dict = {
   footNote: '日韓共同研究・校内移動シミュレーション',
   navLabel: '画面', navPlay: 'シミュレーション', navReport: '分析レポート', navExp: '解決策を試す', navResearch: '研究者設定',
   toReport: '結果レポートを見る', toExp: '解決策を試してみる', backToPlay: 'シミュレーションで見る',
-  sample: '表示している校舎とクラスの情報は、すべて例示用の仮データです。', sampleShort: '例示データ',
+  sample: '校舎の形は日本の協力校の図面、クラスの移動は実際の時間割に基づいています。分かれる授業で何人がどこへ行くかは目安です。', sampleShort: '実際の図面・時間割に基づく',
   play: '再生', pause: '一時停止', restart: '最初から', speed: '再生速度', autoPause: 'すれ違ったら少し止める',
   view2d: '2D 地図', view3d: '3D 校舎',
   vOutside: '外観', vCut: '断面', vAnalysis: '分析カラー', vAnalysisHint: '校舎の色を消して、出会った場所だけを強調します',
@@ -128,7 +129,8 @@ const ja: Dict = {
   soFarTag: 'ここまで', finalTag: '結果',
   planTitle: 'クラスの移動計画を変える', planSub: 'クラスごとに行き先・出発時刻・人数を変えて、自分だけのシナリオを作れます。', colClass: 'クラス', colFrom: '出発', colTo: '行き先', colDep: '出発（秒）', colSize: '人数',
   runPlan: 'この計画で動かす', resetPlan: '元の計画に戻す', presets: 'すぐ使えるシナリオ', pAll: '全員を1か所へ', pBig: '人数を20%増やす', pEarly: '全員チャイムと同時に', planChanged: (n: number) => `${n}か所変更`, planOn: '変えたクラス計画', seeSim: 'シミュレーションで見る', condTitle: '条件', resultTitle: '結果の比較',
-  condNow: '変えた条件', optTitle: '条件を変えてみる', recalc: '再計算中…', vsBase: '最初より', movingN: (n: number) => `移動中 ${n}クラス`, tapToSee: 'タップで場所を表示', hintShort: 'ドラッグで回転 · ホイールで拡大 · 生徒の姿は演出',
+  condNow: '変えた条件', optTitle: '条件を変えてみる', recalc: '再計算中…', vsBase: '最初より', movingN: (n: number) => `移動中 ${n}グループ`,
+  brkTitle: '休み時間を選ぶ', brkMoving: (n: number) => `移動する生徒 ${n}人`, brkAfter: (p: number) => `${p}→${p + 1}限`, brkBusiest: '移動する生徒がいちばん多い休み時間です。', dayName: { mon: '月', tue: '火', wed: '水', thu: '木', fri: '金' }, tapToSee: 'タップで場所を表示', hintShort: 'ドラッグで回転 · ホイールで拡大 · 生徒の姿は演出',
   ansMeet: 'いちばんすれ違う場所', ansPeak: '一度にいちばん多く通る場所', ansLate: 'いちばん遅く着くクラス',
   peopleAt: (n: number) => `${n}人が同時に`, arriveAt: (t: string) => `${t}に到着`,
   expTitle: '解決策を試してみよう', expSub: '条件を1つずつ変えて、すれ違いや集まり方がどう変わるか比べてみましょう。',
