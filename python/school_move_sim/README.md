@@ -37,7 +37,7 @@ python run.py --data my_school --out output_real --scenario "東階段閉鎖" --
 
 - `nodes.csv`: node_id, floor, node_type(classroom / corridor / stairs / special), label, x, y — 선택 / 任意: label_ja, width_m·depth_m (방 폭·깊이, 3D 화면용)
 - `edges.csv`: from_node, to_node, length(m), accessible(1/0) — 선택 / 任意: length_is_assumed
-- `groups.csv`: group_id, origin_node, destination_node, departure_time(초 또는 분:초 / 秒または分:秒), group_size, speed(빈칸=기본 속도 / 空欄=標準速度)
+- `groups.csv`: group_id, origin_node, destination_node, departure_time(초 또는 분:초 / 秒または分:秒), group_size, speed(빈칸=기본 속도 / 空欄=標準速度) — 선택 / 任意: class_id (같은 반이면 같은 값: 화면에는 반 이름으로 보이고, 같은 반끼리는 엇갈림으로 세지 않음)
   - departure_time 대신 `arrive_by`(이 시각에 도착하도록)를 쓰면 출발 시각을 경로 길이와 속도로 거꾸로 계산합니다. / departure_time の代わりに `arrive_by` を使うと出発時刻を逆算します。
 - `floors.csv` (선택 / 任意): floor_id, name_ko, name_ja, height_m, height_is_assumed — 3D 화면의 층 높이 / 3D表示の階の高さ
 - `config.json`: 위 표의 설정 / 上の表の設定

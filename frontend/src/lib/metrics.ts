@@ -29,6 +29,6 @@ export function metrics(r: SimResult | null, t: T, lang: Lang, until = Infinity)
     meets: encs.length,
     meetPlace: mp ? { name: mp[0], n: mp[1].n, cell: mp[1].cell } : null,
     peak,
-    late: arrived ? { group: arrived.id, time: arrived.arrival, origin: arrived.origin, dest: arrived.dest } : null,
+    late: arrived ? { group: arrived.name, time: arrived.arrival, origin: arrived.origin, dest: arrived.dest } : null,
   };
 }

@@ -83,7 +83,7 @@ def _build_groups(groups_in, nodes, G, edges, cfg, warnings):
             dep = parse_time(g["departure_time"])
         else:
             dep = max(0.0, parse_time(g["arrive_by"]) - total / speed)
-        groups.append(Group(g["group_id"], o, d, dep, size, speed, path, legs, total, len(paths)))
+        groups.append(Group(g["group_id"], o, d, dep, size, speed, path, legs, total, len(paths), str(g.get("class_id") or "").strip()))
     return groups
 
 
@@ -126,7 +126,7 @@ def simulate(nodes_in, edges_in, groups_in, cfg_in=None) -> Result:
     res.merges, stats, res.cand_at = step_candidates(occ, cells, order, size_of, dt, tol)
     res.visits = [v for g in groups for v in cell_visits(g)]
     res.events = interval_events(res.visits, cells, order, size_of, cfg["merge_mode"], tol,
-                                 t_max=float(cfg["simulation_duration"]))
+                                 t_max=float(cfg["simulation_duration"]), team_of={g.id: g.team for g in groups})
 
     for cid in sorted(stats):
         st, c = stats[cid], cells[cid]

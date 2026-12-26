@@ -7,6 +7,8 @@ export interface StairSide { key: string; label: string; label_ja: string; node_
 export interface GroupInfo {
   id: string; origin: string; dest: string; dep: number; size: number; speed: number;
   path: string[]; length: number; arrival: number; tie_count: number;
+  /** 같은 반 표시 (데이터의 class_id) */ cls?: string;
+  /** 화면에 보이는 이름: 반 이름(cls), 없으면 그룹 id */ name: string;
 }
 export interface CellEvent {
   event_id: string; mode: MergeMode; cell_id: string; edge_id: string; floor: number; x: number; y: number;

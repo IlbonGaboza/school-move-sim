@@ -209,8 +209,8 @@ from partner_timetable import all_breaks
 breaks = all_breaks()
 default = max(breaks, key=lambda b: b["moving"])
 with open(f"{out}/groups.csv", "w", newline="", encoding="utf-8") as fh:
-    w = csv.writer(fh); w.writerow(["group_id", "origin_node", "destination_node", "departure_time", "group_size", "speed"])
-    w.writerows([[g["group_id"], g["origin_node"], g["destination_node"], g["departure_time"], g["group_size"], ""] for g in default["groups"]])
+    w = csv.writer(fh); w.writerow(["group_id", "class_id", "origin_node", "destination_node", "departure_time", "group_size", "speed"])
+    w.writerows([[g["group_id"], g["class_id"], g["origin_node"], g["destination_node"], g["departure_time"], g["group_size"], ""] for g in default["groups"]])
 with open(f"{out}/breaks.json", "w", encoding="utf-8") as fh:
     json.dump({"default": default["id"], "breaks": breaks}, fh, ensure_ascii=False)
 groups = default["groups"]

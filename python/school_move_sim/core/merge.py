@@ -69,7 +69,7 @@ def step_candidates(occ: list, cells: dict, order: dict, size_of: dict, dt: floa
 
 
 def interval_events(visits: list, cells: dict, order: dict, size_of: dict, mode: str, tol: float,
-                    t_max: float | None = None) -> list:
+                    t_max: float | None = None, team_of: dict | None = None) -> list:
     """셀 방문 구간을 두 그룹씩 비교해 합류 이벤트를 만든다.
 
     gap = max(0, 늦게 들어온 시각 - 먼저 나간 시각)
@@ -92,6 +92,8 @@ def interval_events(visits: list, cells: dict, order: dict, size_of: dict, mode:
                 a, b = vs[i], vs[j]
                 if a["group"] == b["group"]:
                     continue
+                if team_of and team_of.get(a["group"]) and team_of.get(a["group"]) == team_of.get(b["group"]):
+                    continue            # 같은 반 친구끼리 앞뒤로 걷는 것은 엇갈림이 아니다
                 late_in, early_out = max(a["t_in"], b["t_in"]), min(a["t_out"], b["t_out"])
                 gap = max(0.0, late_in - early_out)
                 hit = (late_in <= early_out + EPS) if mode == "overlap" else (gap <= tol + EPS)
