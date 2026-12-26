@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { EASY0, useStore, type EasyChoice } from '../store';
+import { EASY0, fillChoice, useStore, type EasyChoice } from '../store';
 import { useT } from '../hooks';
 import { fmtTime } from '../lib/geometry';
 import { metrics } from '../lib/metrics';
@@ -70,10 +70,10 @@ export function WhatIf() {
             <thead><tr><th>#</th><th>{t.expName}</th><th>{t.mMeet}</th><th>{t.mPeak}</th><th>{t.mLate}</th><th>{t.savedAt}</th><th></th></tr></thead>
             <tbody>{saved.map((e, i) => (
               <tr key={e.at}>
-                <td>{i + 1}</td><td className="name">{e.brk ? `${(lang === 'ja' ? sample?.breaks?.find(b => b.id === e.brk)?.label_ja : sample?.breaks?.find(b => b.id === e.brk)?.label) ?? ''} · ` : ''}{label(e.choice)}{e.plan ? ` · ${t.planOn}` : ''}</td><td className="n">{e.meets}</td>
+                <td>{i + 1}</td><td className="name">{e.brk ? `${(lang === 'ja' ? sample?.breaks?.find(b => b.id === e.brk)?.label_ja : sample?.breaks?.find(b => b.id === e.brk)?.label) ?? ''} · ` : ''}{label(fillChoice(e.choice))}{e.plan ? ` · ${t.planOn}` : ''}</td><td className="n">{e.meets}</td>
                 <td>{e.peak}{t.people} · {e.peakPlace}</td><td className="n">{fmtTime(e.late)}</td>
                 <td>{new Date(e.at).toLocaleString(lang === 'ja' ? 'ja-JP' : 'ko-KR', { hour: '2-digit', minute: '2-digit', month: 'numeric', day: 'numeric' })}</td>
-                <td><button className="btn sm" onClick={() => (e.brk && e.brk !== breakId ? setBreak(e.brk, e.plan ?? null, e.choice) : runPlan(e.plan ?? null, e.choice))}>{t.rerun}</button> <button className="btn sm" onClick={() => delExp(e.at)}>{t.del}</button></td>
+                <td><button className="btn sm" onClick={() => (e.brk && e.brk !== breakId ? setBreak(e.brk, e.plan ?? null, fillChoice(e.choice)) : runPlan(e.plan ?? null, fillChoice(e.choice)))}>{t.rerun}</button> <button className="btn sm" onClick={() => delExp(e.at)}>{t.del}</button></td>
               </tr>))}</tbody>
           </table></div>
         ) : <p className="muted">{t.noSaved}</p>}

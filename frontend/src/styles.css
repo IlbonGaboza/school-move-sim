@@ -157,6 +157,8 @@ button.ans:hover { background: #fbfdff; }
 .n-quiet { cursor: help; } .n-quiet:hover .n-room.quiet { fill: #cfe0ff; stroke: var(--ink); }
 .n-room.sp.used { fill: #eef0ff; }
 .n-lab { font-size: 2.6px; font-weight: 500; text-anchor: middle; fill: var(--ink); } .n-lab.sp { font-weight: 600; font-size: 2.7px; }
+.n-room.dim { fill: #f4f6ff; stroke: #aab3d6; stroke-width: .3; } .n-lab.sp.dim { font-size: 1.9px; font-weight: 500; fill: #4a5470; }
+.n-room.quiet:not(.sp) { fill: #f3eedf; stroke: #c9bfa4; }
 .heat { fill: var(--coral); }
 .route { fill: none; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; opacity: .55; }
 .focus-ring { fill: none; stroke: var(--coral); stroke-width: 1; animation: pulse 1s ease-in-out infinite alternate; }
@@ -566,3 +568,37 @@ html[lang=ja] :is(h1, h2, h3, .hero-title, .question, .fig-head h3) { word-break
 .floor-tabs button em { font-style: normal; font-size: 11px; font-weight: 500; color: var(--mute); font-variant-numeric: tabular-nums; }
 .floor-tabs button[aria-pressed=true] { background: var(--board); color: #fff; }
 .floor-tabs button[aria-pressed=true] em { color: #cfe5dc; }
+
+/* 시뮬레이션 화면 위: 언제의 쉬는 시간인지 한 줄로 고른다 */
+.brk-bar { display: grid; grid-template-columns: auto minmax(220px, 300px) minmax(0, 1fr); align-items: center; gap: 10px 14px; padding: 2px 2px 10px; border-bottom: 0; }
+.brk-bar .brk-head { display: grid; gap: 1px; }
+.brk-bar .brk-head b { font-size: 17px; font-weight: 650; letter-spacing: -0.01em; }
+.brk-bar .brk-head span { font-size: 12.5px; }
+.brk-bar .brk-note, .brk-bar .sr-only { display: none; }
+.brk-bar .brk-periods button { min-height: 36px; }
+@media (max-width: 900px) { .brk-bar { grid-template-columns: minmax(0, 1fr); } }
+.disp-panel { margin-top: 2px; }
+
+/* 리포트 7~10 */
+.wk-wrap { overflow-x: auto; }
+.wk { border-collapse: separate; border-spacing: 4px; margin: 0 auto; }
+.wk th { font-size: 13px; font-weight: 600; color: var(--mute); padding: 0 6px; }
+.wk thead th { text-align: center; } .wk tbody th { text-align: end; white-space: nowrap; }
+.wk-cell { width: 112px; height: 52px; border: 0; border-radius: 5px; display: grid; place-content: center; gap: 1px; font-variant-numeric: tabular-nums; cursor: pointer; }
+.wk-cell b { font-size: 15px; font-weight: 650; }
+.wk-cell em { font-style: normal; font-size: 11px; font-weight: 600; }
+.wk-cell.on { outline: 3px solid var(--chalk, #f2c94c); outline-offset: 1px; }
+.wk-cell:hover:not(.on) { outline: 2px solid var(--board); }
+.hrow .bar i.mt { background: #e5484d; }
+.hrow .bar.dual { display: grid; grid-template-rows: 1fr 1fr; gap: 2px; background: none; height: 20px; }
+.hrow .bar.dual i { border-radius: 0 3px 3px 0; min-width: 2px; } .hrow .bar.dual i.out { background: var(--board); } .hrow .bar.dual i.in { background: #9cc7b6; }
+.fig .hrow { grid-template-columns: minmax(120px, 220px) minmax(0, 1fr) minmax(96px, max-content); }
+.grade-wrap { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+.tbl { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+.tbl th, .tbl td { padding: 9px 10px; border-bottom: 1px solid var(--line); text-align: end; }
+.tbl thead th { font-size: 12.5px; color: var(--mute); font-weight: 600; } .tbl tbody th { text-align: start; font-weight: 650; }
+.gmx { border-collapse: separate; border-spacing: 3px; font-variant-numeric: tabular-nums; }
+.gmx th { font-size: 12.5px; color: var(--mute); font-weight: 600; padding: 0 6px; }
+.gmx td { width: 56px; height: 44px; text-align: center; border-radius: 4px; font-weight: 650; font-size: 14px; }
+@media (max-width: 700px) { .grade-wrap { grid-template-columns: minmax(0, 1fr); } .wk-cell { width: 64px; height: 46px; } .wk-cell b { font-size: 13px; } }
+.rep-when { margin: 0 0 4px; font-size: 14px; font-weight: 650; color: var(--board); }

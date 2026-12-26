@@ -7,9 +7,14 @@ import type { Encounter, InputData, Issue, MergeMode, Sample, Scenario, SimResul
 export type Mode = 'easy' | 'research';
 export type View = '2d' | '3d';
 export type Page = 'home' | 'play' | 'report' | 'exp' | 'research';
-export interface EasyChoice { speed: 'slow' | 'normal' | 'fast'; dep: 'plan' | 'same' | 'split'; stairs: string; meet: MergeMode }
+export interface EasyChoice {
+  speed: 'slow' | 'normal' | 'fast'; dep: 'plan' | 'same' | 'rush' | 'last' | 'split'; stairs: string; meet: MergeMode;
+  /** 반 인원 */ size: 'less' | 'normal' | 'more'; /** 쉬는 시간 길이(분) */ brk: '5' | '10' | '15';
+}
 // stairs: 막을 계단 하나 ('none' = 모두 사용)
-export const EASY0: EasyChoice = { speed: 'normal', dep: 'plan', stairs: 'none', meet: 'proximity' };
+export const EASY0: EasyChoice = { speed: 'normal', dep: 'plan', stairs: 'none', meet: 'proximity', size: 'normal', brk: '10' };
+/** 예전에 저장한 실험(항목이 적은 것)도 지금 기본값으로 채워 쓴다 */
+export const fillChoice = (c?: Partial<EasyChoice> | null): EasyChoice => ({ ...EASY0, ...(c || {}) });
 /** 답 카드를 누르면 그 장소를 3D·2D 에서 파란 불빛으로 표시한다 */
 export interface Spot { cell?: string; node?: string; at: number }
 
@@ -17,12 +22,15 @@ const HOLD_MS = 1800;   // 만남 순간에 멈춰 있는 시간
 const load = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
 const save = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* 저장 불가 환경 */ } };
 
-function easyRequest(c: EasyChoice, stairs: { key: string }[]) {
+export function easyRequest(c: EasyChoice, stairs: { key: string }[]) {
   const scenario: Scenario = {
     speed_factor: { slow: 0.75, normal: 1, fast: 1.25 }[c.speed],
     departure: c.dep,
     ...(c.dep === 'split' ? { split: { early: 0.4, middle: 0.4, late: 0.2 }, break_seconds: 600 } : {}),
     closed_stairs: c.stairs === 'none' || !stairs.some(s => s.key === c.stairs) ? [] : [c.stairs],
+    ...(c.size !== 'normal' ? { size_factor: c.size === 'less' ? 0.8 : 1.2 } : {}),
+    // 쉬는 시간 길이: 마지막 무리가 나서는 시각 = 쉬는 시간 - 2분 (10분이면 원래 계획 그대로)
+    ...(c.brk !== '10' ? { window_seconds: Number(c.brk) * 60 - 120 } : {}),
   };
   return { scenario, config: { merge_mode: c.meet, merge_time_tolerance_seconds: 2 } };
 }
@@ -36,6 +44,9 @@ interface State {
   loading: boolean; error: string | null; issues: Issue[];
   time: number; playing: boolean; speed: number; autoPause: boolean; holdUntil: number; focus: string | null; finished: boolean;
   selectedGroup: string | null;
+  /** 보기 설정 (다시 계산하지 않음): 학생 색, 방 이름 */
+  colorBy: 'class' | 'grade'; roomNames: 'all' | 'used' | 'off';
+  setDisplay(p: Partial<{ colorBy: 'class' | 'grade'; roomNames: 'all' | 'used' | 'off' }>): void;
   setLang(l: Lang): void; setMode(m: Mode): void;
   init(): Promise<void>;
   runEasy(c: EasyChoice): Promise<void>;
@@ -75,6 +86,13 @@ export const useStore = create<State>((set, get) => ({
   loading: false, error: null, issues: [],
   time: 0, playing: false, speed: 4, autoPause: true, holdUntil: 0, focus: null, finished: false,
   selectedGroup: null,
+  colorBy: load('sms-color') === 'grade' ? 'grade' : 'class',
+  roomNames: (['all', 'used', 'off'] as const).find(v => v === load('sms-rooms')) ?? 'all',
+  setDisplay(p) {
+    if (p.colorBy) save('sms-color', p.colorBy);
+    if (p.roomNames) save('sms-rooms', p.roomNames);
+    set(p);
+  },
 
   setLang(l) { save('sms-lang', l); document.documentElement.lang = l; set({ lang: l }); },
   setMode(m) { save('sms-mode', m); set({ mode: m }); setTimeout(() => get().setPage(m === 'research' ? 'research' : 'play'), 50); },
@@ -112,7 +130,8 @@ export const useStore = create<State>((set, get) => ({
     await get().runEasy(c ?? get().easy);
   },
 
-  async runEasy(c) {
+  async runEasy(c0) {
+    const c = fillChoice(c0);
     const { sample, plan, breakId } = get();
     // 연구자가 넣은 데이터가 우선, 아니면 학교 데이터에 고른 쉬는 시간·바뀐 반 계획을 끼워 넣는다
     const groups = plan ?? (breakId && breakId !== sample?.break_default ? get().origGroups() : null);

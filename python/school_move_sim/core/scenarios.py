@@ -3,10 +3,13 @@
 지원하는 조건
   speed_factor   : 모든 그룹의 걷는 속도 배율 (예 0.75, 1.25)
   departure      : plan(예정대로) | same(모두 0초에 동시 출발)
+                   | rush(예정 출발 시각을 앞쪽으로 당김: 종 치자마자 몰림) | last(뒤쪽으로 밀어 끝날 때쯤 몰림)
                    | split(반 안에서 나눠 나감: groups.csv 출발 시각 / 쉬는 시간 중간 / 다음 종 직전에 도착하도록)
   split          : split 일 때 비율 {"early": 0.4, "middle": 0.4, "late": 0.2}
   break_seconds  : 쉬는 시간 길이 (기본 600초 = 10분). middle 은 그 절반에 출발, late 는 종 치기 late_margin 초 전에 도착
   late_margin    : 기본 15초
+  size_factor    : 반 인원 배율 (예 0.8, 1.2). 반올림, 최소 1명
+  window_seconds : 출발 시각을 이 시간 안에 들어오게 늘이거나 줄인다 (쉬는 시간 길이를 바꿀 때)
   closed_stairs  : 막을 계단 이름 목록. 이름은 계단 노드 label 에서 층 표시를 뗀 것 (예 "동쪽 계단")
 """
 from __future__ import annotations
@@ -43,8 +46,35 @@ def apply_scenario(nodes_in, edges_in, groups_in, cfg: dict, scenario: dict | No
     groups = []
     brk = float(sc.get("break_seconds", 600))
     shares = {"early": 0.4, "middle": 0.4, "late": 0.2, **(sc.get("split") or {})}
+    deps = []
+    for g in groups_in:
+        try:
+            deps.append(max(0.0, float(g.get("departure_time") or 0)))
+        except ValueError:
+            pass
+    last_dep = max(deps) if deps else 0.0
+    win = sc.get("window_seconds")
+    stretch = (float(win) / last_dep) if win and last_dep > 0 else 1.0
+    size_f = float(sc.get("size_factor", 1) or 1)
     for g in groups_in:
         g = dict(g)
+        if size_f != 1:
+            try:
+                g["group_size"] = str(max(1, round(float(g.get("group_size") or 0) * size_f)))
+            except ValueError:
+                pass
+        if (dep in ("rush", "last") or (dep == "plan" and stretch != 1)) and str(g.get("departure_time", "")).strip() != "":
+            try:
+                d0 = max(0.0, float(g["departure_time"]))
+                W = last_dep * stretch
+                d1 = d0 * stretch
+                if dep == "rush":
+                    d1 *= 0.3
+                elif dep == "last":
+                    d1 = W - (W - d1) * 0.3
+                g["departure_time"] = repr(round(d1, 3))
+            except ValueError:
+                pass
         if dep == "split":
             for sub in split_group(g, shares, brk, float(sc.get("late_margin", 15))):
                 if f != 1 and str(sub.get("speed", "")).strip() not in ("", "0"):
@@ -68,6 +98,8 @@ def apply_scenario(nodes_in, edges_in, groups_in, cfg: dict, scenario: dict | No
         edges = [e for e in edges_in if e["from_node"] not in ids and e["to_node"] not in ids]
     if dep == "split":
         cfg["simulation_duration"] = max(float(cfg.get("simulation_duration", 180)), brk)
+    if win:   # 출발 시간대를 바꾸면 그만큼 지켜볼 시간도 (마지막 출발 + 2분, 최소 원래 길이의 절반)
+        cfg["simulation_duration"] = max(float(win) + 120, float(cfg.get("simulation_duration", 180)) * 0.5)
     return nodes_in, edges, groups, cfg
 
 

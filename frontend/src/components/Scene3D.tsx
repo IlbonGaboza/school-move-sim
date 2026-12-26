@@ -50,7 +50,7 @@ interface Ctl { setMode(m: ViewMode): void; setAnalysis(on: boolean): void }
 export function Scene3D() {
   const t = useT();
   const host = useRef<HTMLDivElement>(null), bubble = useRef<HTMLDivElement>(null), ctl = useRef<Ctl | null>(null);
-  const result = useStore(s => s.result), lang = useStore(s => s.lang);
+  const result = useStore(s => s.result), lang = useStore(s => s.lang), colorBy = useStore(s => s.colorBy), roomNames = useStore(s => s.roomNames);
   const [mode, setMode] = useState<ViewMode>('cut');
   const [analysis, setAnalysis] = useState(false);
   const toFloor = useRef<(f: number) => void>(() => {});
@@ -90,18 +90,20 @@ export function Scene3D() {
     scene.add(sun, sun.target);
 
     // 학생
-    const colors = groupColors(r.groups.map(g => g.name)).map(c => new THREE.Color(c));
+    const colors = groupColors(r.groups.map(g => g.name), useStore.getState().colorBy).map(c => new THREE.Color(c));
     const crowd = new Crowd(r, plan, colors, renderer);
     scene.add(crowd.group);
 
     // 이름표 (단면·층별 보기에서만)
-    const labels: { s: THREE.Sprite; floor: number }[] = [];
+    const labels: { s: THREE.Sprite; floor: number; minor?: boolean }[] = [];
     const used = new Set<string>(r.groups.flatMap(g => [g.origin, g.dest]));
     for (const L of B.labels) {
       const n = L.node, big = n.type !== 'classroom';
-      if (big && !used.has(n.id)) continue;   // 이번 쉬는 시간에 오가는 방만 이름표
+      const rn = useStore.getState().roomNames;
+      if (rn === 'off' || (rn === 'used' && big && !used.has(n.id))) continue;   // 보기 설정의 "방 이름"
       const s = labelSprite(big ? nodeLabel(n, lang) : nodeLabel(n, lang).split(' ')[0], big ? 1.6 : 1.3);
-      s.position.copy(L.pos); scene.add(s); labels.push({ s, floor: L.floor });
+      // 오가지 않는 방 이름은 한 층만 볼 때만 (단면 보기에서는 너무 빽빽해서)
+      s.position.copy(L.pos); scene.add(s); labels.push({ s, floor: L.floor, minor: big && !used.has(n.id) });
     }
     for (const id of plan.closed) {
       const st = plan.stairs.get(id)!, n = r.building.nodes.find(x => x.id === id)!;
@@ -149,7 +151,7 @@ export function Scene3D() {
       curMode = m; applyView(B, m); home = homeFor(m); flying = 0; lastTouch = -1e9;
       const maxY = typeof m === 'number' ? plan.floorY(m) + 2.6 : Infinity;
       crowd.maxY = maxY;
-      for (const L of labels) L.s.visible = m !== 'outside' && (typeof m !== 'number' || L.floor === m);
+      for (const L of labels) L.s.visible = m !== 'outside' && (typeof m !== 'number' || L.floor === m) && (!L.minor || typeof m === 'number');
     };
     ctl.current = { setMode: setModeFn, setAnalysis: setAnalysisFn };
     setModeFn(curMode);
@@ -324,10 +326,10 @@ export function Scene3D() {
       Object.values(tx).forEach(x => x.dispose()); envTex.dispose(); pmrem.dispose();
       renderer.dispose(); renderer.forceContextLoss(); el.removeChild(renderer.domElement);
     };
-  }, [result, lang]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [result, lang, colorBy, roomNames]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  useEffect(() => { ctl.current?.setMode(mode); }, [mode, result, lang]);
-  useEffect(() => { ctl.current?.setAnalysis(analysis); }, [analysis, result, lang]);
+  useEffect(() => { ctl.current?.setMode(mode); }, [mode, result, lang, colorBy, roomNames]);
+  useEffect(() => { ctl.current?.setAnalysis(analysis); }, [analysis, result, lang, colorBy, roomNames]);
 
   return (
     <div className="map-wrap scene3d">

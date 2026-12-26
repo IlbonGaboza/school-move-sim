@@ -99,7 +99,11 @@ export const fmtTime = (s: number) => `${String(Math.floor(s / 60)).padStart(2, 
 export const COLORS = ['#0a5cff', '#00a05a', '#f0a800', '#7b4fd6', '#f07c00', '#00a3a3', '#d6336c', '#8a6a2f', '#5b7083', '#6aa316'];
 
 /** 나눠 나간 작은 그룹(G01-1, G01-3)은 원래 반(G01)과 같은 색을 쓴다. */
-export function groupColors(ids: string[]): string[] {
+export function groupColors(ids: string[], by: 'class' | 'grade' = 'class'): string[] {
+  if (by === 'grade') {   // 학년별: 1학년 파랑 · 2학년 초록 · 3학년 주황 (반 이름이 "학년-반" 꼴일 때)
+    const G: Record<string, string> = { '1': '#0a5cff', '2': '#00a05a', '3': '#f07c00' };
+    return ids.map(id => G[id.split('-')[0]] ?? COLORS[8]);
+  }
   const parent = (id: string) => (/^[A-Za-z]/.test(id) ? id.replace(/-\d+$/, '') : id);   // G01-2 → G01, 반 이름(1-3)은 그대로
   const order: string[] = [];
   for (const id of ids) if (!order.includes(parent(id))) order.push(parent(id));

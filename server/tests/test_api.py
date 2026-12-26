@@ -89,5 +89,11 @@ def test_partner_school_runs():
             same = [e for e in r.json()["encounters"]["proximity"] if cls[e["group_a"]] == cls[e["group_b"]]]
             assert not same, b["id"]      # 같은 반 무리끼리는 엇갈림으로 세지 않는다
             assert max(g["arrival"] for g in r.json()["groups"]) < 600, b["id"]   # 10분 쉬는 시간 안에 모두 도착
+        # 요일·교시 비교: 25개 쉬는 시간, 조건(쉬는 시간 5분·인원 늘림)도 그대로 적용
+        w = client.post("/api/week", json={}).json()["breaks"]
+        assert len(w) == 25 and all(x["encounters"] >= 0 for x in w)
+        w2 = client.post("/api/week", json={"scenario": {"size_factor": 1.2, "window_seconds": 180}}).json()["breaks"]
+        assert sum(x["moving"] for x in w2) > sum(x["moving"] for x in w)
+        assert max(x["last_arrival"] for x in w2) < max(x["last_arrival"] for x in w)
     finally:
         app_module.SAMPLE_DIR = old
