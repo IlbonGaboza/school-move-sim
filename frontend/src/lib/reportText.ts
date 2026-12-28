@@ -11,8 +11,10 @@ export interface ReportFacts {
   topPlaces: [string, number][];
   meetFloor?: { floor: string; n: number };
   movingPeak: { n: number; t: number }; endTime: number; earlyEnc: number; earlyWindow: number;
+  /** 엇갈림이 가장 많이 생긴 1분 (분 단위 시작, 그 1분 동안 횟수) */ encMinute?: { m: number; n: number };
   stairs: { label: string; n: number }[];
-  travel: { id: string; route: string; dur: number; dep: number }[];
+  /** walk = 그 반 학생이 실제로 걸은 시간(가장 오래 걸린 무리), dur = 첫 출발부터 마지막 도착까지 */
+  travel: { id: string; route: string; dur: number; dep: number; walk?: number }[];
   pairs: { a: string; b: string; n: number; people: number }[];
 }
 
@@ -34,7 +36,9 @@ export const reportText = {
     ],
     i2: (f: ReportFacts) => [
       `이동 중인 학생은 ${fmt(f.movingPeak.t)}에 ${f.movingPeak.n}명으로 가장 많아요.`,
-      f.encs ? `엇갈림 ${f.encs}번 중 ${f.earlyEnc}번(${pct(f.earlyEnc, f.encs)}%)이 처음 ${f.earlyWindow}초 안에 생겨요. 종이 치자마자가 가장 위험한 시간이에요.` : '엇갈림은 생기지 않았어요.',
+      !f.encs ? '엇갈림은 생기지 않았어요.'
+        : pct(f.earlyEnc, f.encs) >= 30 ? `엇갈림 ${f.encs}번 중 ${f.earlyEnc}번(${pct(f.earlyEnc, f.encs)}%)이 처음 ${f.earlyWindow}초 안에 생겨요. 종이 치자마자가 가장 위험한 시간이에요.`
+        : f.encMinute ? `엇갈림은 ${f.encMinute.m}분~${f.encMinute.m + 1}분 사이에 가장 많이 생겨요(${f.encMinute.n}번). 학생들이 나눠서 나가기 때문에 종이 치자마자보다 그때가 더 붐벼요.` : '',
       `마지막 반은 ${fmt(f.endTime)}에 도착해요.`,
     ],
     i3: (f: ReportFacts) => {
@@ -53,9 +57,10 @@ export const reportText = {
       ];
     },
     i5: (f: ReportFacts) => {
-      const s = [...f.travel].sort((a, b) => b.dur - a.dur), avg = f.travel.reduce((a, x) => a + x.dur, 0) / Math.max(1, f.travel.length);
+      const w = (x: ReportFacts['travel'][number]) => x.walk ?? x.dur;
+      const s = [...f.travel].sort((a, b) => w(b) - w(a)), avg = f.travel.reduce((a, x) => a + w(x), 0) / Math.max(1, f.travel.length);
       return [
-        s[0] ? `가장 오래 걸린 반은 ${s[0].id}(${s[0].route}), ${Math.round(s[0].dur)}초예요. 평균은 ${Math.round(avg)}초예요.` : '',
+        s[0] ? `가장 오래 걷는 반은 ${s[0].id}(${s[0].route}), ${Math.round(w(s[0]))}초예요. 반마다 걷는 시간은 평균 ${Math.round(avg)}초예요.` : '',
         '이동 시간은 거리와 계단 수로 정해져요(지금 모델은 붐벼도 느려지지 않아요). 빨간 점이 많은 반은 오래 걷는 동안 다른 반과 길이 겹친 반이에요.',
       ];
     },
@@ -82,7 +87,9 @@ export const reportText = {
     ],
     i2: (f: ReportFacts) => [
       `移動中の生徒は${fmt(f.movingPeak.t)}に${f.movingPeak.n}人でいちばん多くなります。`,
-      f.encs ? `すれ違い${f.encs}回のうち${f.earlyEnc}回（${pct(f.earlyEnc, f.encs)}%）が最初の${f.earlyWindow}秒以内に起きます。チャイム直後がいちばん危ない時間です。` : 'すれ違いは起きませんでした。',
+      !f.encs ? 'すれ違いは起きませんでした。'
+        : pct(f.earlyEnc, f.encs) >= 30 ? `すれ違い${f.encs}回のうち${f.earlyEnc}回（${pct(f.earlyEnc, f.encs)}%）が最初の${f.earlyWindow}秒以内に起きます。チャイム直後がいちばん危ない時間です。`
+        : f.encMinute ? `すれ違いは${f.encMinute.m}分〜${f.encMinute.m + 1}分の間にいちばん多く起きます（${f.encMinute.n}回）。生徒がばらけて出るので、チャイム直後よりその時間のほうが混みます。` : '',
       `最後のクラスは${fmt(f.endTime)}に到着します。`,
     ],
     i3: (f: ReportFacts) => {
@@ -101,9 +108,10 @@ export const reportText = {
       ];
     },
     i5: (f: ReportFacts) => {
-      const s = [...f.travel].sort((a, b) => b.dur - a.dur), avg = f.travel.reduce((a, x) => a + x.dur, 0) / Math.max(1, f.travel.length);
+      const w = (x: ReportFacts['travel'][number]) => x.walk ?? x.dur;
+      const s = [...f.travel].sort((a, b) => w(b) - w(a)), avg = f.travel.reduce((a, x) => a + w(x), 0) / Math.max(1, f.travel.length);
       return [
-        s[0] ? `いちばん時間がかかったのは${s[0].id}（${s[0].route}）で${Math.round(s[0].dur)}秒です。平均は${Math.round(avg)}秒です。` : '',
+        s[0] ? `いちばん長く歩くクラスは${s[0].id}（${s[0].route}）で${Math.round(w(s[0]))}秒です。クラスごとの歩く時間は平均${Math.round(avg)}秒です。` : '',
         '移動時間は距離と階段の数で決まります（今のモデルでは混んでも遅くなりません）。赤い点が多いクラスは、長く歩く間に他のクラスと道が重なったクラスです。',
       ];
     },

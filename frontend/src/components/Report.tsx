@@ -44,6 +44,10 @@ export function Report() {
     const mp = series.reduce((a, b) => (b.n > a.n ? b : a), { t: 0, n: 0 });
     const endTime = Math.max(...r.groups.map(g => g.arrival));
     const earlyWindow = 30, earlyEnc = encs.filter(e => e.time_start < earlyWindow).length;
+    const perMin = new Map<number, number>();
+    for (const e of encs) { const m = Math.floor(e.time_start / 60); perMin.set(m, (perMin.get(m) || 0) + 1); }
+    const em = [...perMin].sort((a, b) => b[1] - a[1])[0];
+    const encMinute = em ? { m: em[0], n: em[1] } : undefined;
     // 장소
     const places = new Map<string, number>();
     for (const c of r.cell_summary) { const p = name(c.cell_id); places.set(p, Math.max(places.get(p) || 0, Number(c.people_passed))); }
@@ -60,7 +64,7 @@ export function Report() {
     const travel = names.map(nm => {
       const mine = r.groups.filter(g => g.name === nm), first = mine[0];
       const dests = new Set(mine.map(g => g.dest)), dep = Math.min(...mine.map(g => g.dep)), arr = Math.max(...mine.map(g => g.arrival));
-      return { id: nm, route: `${label(first.origin)} → ${label(first.dest)}${dests.size > 1 ? ` +${dests.size - 1}` : ''}`, dep, dur: arr - dep, arr,
+      return { id: nm, walk: Math.max(...mine.map(g => g.arrival - g.dep)), route: `${label(first.origin)} → ${label(first.dest)}${dests.size > 1 ? ` +${dests.size - 1}` : ''}`, dep, dur: arr - dep, arr,
         segs: mine.map(g => [g.dep, g.arrival] as [number, number]),
         hits: encs.filter(e => e.group_a === nm || e.group_b === nm).map(e => e.time_start) };
     });
@@ -70,7 +74,7 @@ export function Report() {
     const pairs = [...pm.values()].sort((x, y) => y.n - x.n);
     const peaks = Object.entries(r.cell_peaks || {}).filter(([, v]) => (v[2] ?? 2) >= 2).sort((a, b) => b[1][0] - a[1][0])[0];
     const facts: ReportFacts = {
-      movers, groups: r.groups.length, encs: encs.length,
+      movers, groups: names.length, encs: encs.length, encMinute,
       peakPlace: peaks ? { name: name(peaks[0]), n: peaks[1][0], time: peaks[1][1] } : undefined,
       topPlaces, meetFloor: mf ? { floor: t.floor(mf[0]), n: mf[1] } : undefined,
       movingPeak: mp, endTime, earlyEnc, earlyWindow, stairs, travel, pairs,
