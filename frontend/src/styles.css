@@ -298,8 +298,8 @@ tr.click { cursor: pointer; } tr.click:hover { background: var(--panel); }
 .scene-host { touch-action: none; }
 .scene-host canvas { display: block; width: 100%; cursor: grab; }
 .scene-host canvas:active { cursor: grabbing; }
-.hint3d { position: absolute; left: 10px; bottom: 8px; margin: 0; font-size: 12px; color: #3d4a63; pointer-events: none; max-width: 70%;
-  background: rgb(255 255 255 / .8); padding: 3px 8px; border-radius: 4px; }
+.hint3d { position: absolute; right: 10px; top: 58px; margin: 0; font-size: 11.5px; line-height: 1.45; color: #3d4a63; pointer-events: none; max-width: 240px; text-align: right;
+  background: rgba(255,255,255,.78); padding: 4px 8px; border-radius: 5px; }
 
 
 .cmp-table td:last-child, .cmp-table th:last-child { white-space: nowrap; }
@@ -320,7 +320,7 @@ tr.click { cursor: pointer; } tr.click:hover { background: var(--panel); }
 .view-modes button[aria-pressed=true] { background: var(--ink); color: #fff; }
 .view-modes .vm-ana[aria-pressed=true] { background: var(--coral); }
 .vm-sep { width: 1px; height: 20px; background: var(--line); margin: 0 3px; }
-.hint3d { max-width: 45%; }
+
 @media (max-width: 700px) { .hint3d { display: none; } }
 
 /* 연구자 보기 입구 (맨 아래) */
