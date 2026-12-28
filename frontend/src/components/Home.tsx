@@ -6,9 +6,9 @@ import guide from '../home/guide.json';
 import { Clock, Spark, Stairs } from './Icons';
 
 type Box = [number, number, number, number];
-const ORDER = ['view', 'modes', 'cards', 'opts', 'play', 'tabs'] as const;
+const ORDER = ['brk', 'view', 'modes', 'cards', 'opts', 'play', 'tabs'] as const;
 // 설명 말풍선을 상자에서 얼마나 떨어뜨릴지 (화면 % 기준)
-const OFF: Record<string, [number, number]> = { view: [-20, 13], modes: [-24, -16], cards: [-30, 6], opts: [-30, 10], play: [8, -20], tabs: [-14, 17] };
+const OFF: Record<string, [number, number]> = { brk: [10, 16], view: [-20, 13], modes: [-24, -16], cards: [-30, 6], opts: [-30, 10], play: [8, -20], tabs: [-14, 17] };
 
 /** 스크롤 사용법: 왼쪽 캡처는 화면에 붙어 있고, 오른쪽 설명을 스크롤하면 그 단계의 버튼에 상자와 화살표가 그려진다 */
 function Guide({ lang }: { lang: 'ko' | 'ja' }) {
@@ -22,7 +22,7 @@ function Guide({ lang }: { lang: 'ko' | 'ja' }) {
     list.current?.querySelectorAll('li').forEach(li => io.observe(li));
     return () => io.disconnect();
   }, []);
-  const key = ORDER[i], [x, y, w, bh] = boxes[key];
+  const key = ORDER[i], [x, y, w, bh] = (boxes as Record<string, number[] | undefined>)[key] ?? [0, 0, 0, 0];   // 캡처에 없는 단계여도 홈이 멈추지 않게
   const cx = x + w / 2, cy = y + bh / 2, [dx, dy] = OFF[key];
   const lx = Math.max(6, Math.min(80, cx + dx)), ly = Math.max(6, Math.min(90, cy + dy));
   const tx = Math.max(x, Math.min(x + w, lx)), ty = Math.max(y, Math.min(y + bh, ly));
@@ -63,9 +63,9 @@ export function Home() {
     const n = result.building.nodes;
     return {
       floors: new Set(n.map(x => x.floor)).size,
-      rooms: n.filter(x => x.type !== 'corridor' && x.type !== 'stairs').length,
+      rooms: n.filter(x => x.type !== 'corridor' && x.type !== 'stairs' && !x.id.startsWith('X')).length,   // '기타 공간'은 빼고
       stairs: result.building.stairs.length,
-      groups: result.groups.length,
+      groups: new Set(result.groups.map(g => g.name)).size,   // 나눠 출발하는 무리가 아니라 반 수
       people: result.groups.reduce((a, g) => a + g.size, 0),
     };
   }, [result]);
