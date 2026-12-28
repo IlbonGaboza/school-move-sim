@@ -15,9 +15,9 @@ export function placeCounts(encs: ReturnType<typeof encountersOf>, name: (cid: s
 export function GroupList() {
   const t = useT();
   const L = useLayout();
-  const { result: r, time, lang, selectedGroup, selectGroup } = useStore();
+  const { result: r, time, lang, selectedGroup, selectGroup, colorBy } = useStore();
   if (!r || !L) return null;
-  const colors = groupColors(r.groups.map(g => g.name));
+  const colors = groupColors(r.groups.map(g => g.name), colorBy);
   const seen = new Set<string>();
   return (
     <div className="glist-box">

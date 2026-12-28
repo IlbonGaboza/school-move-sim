@@ -23,7 +23,7 @@ function labels(items: { id: string; name: string; p?: [number, number]; rad: nu
 export function MapView() {
   const t = useT();
   const L = useLayout();
-  const { result: r, time, focus, selectedGroup, lang, holdUntil, spot } = useStore();
+  const { result: r, time, focus, selectedGroup, lang, holdUntil, spot, colorBy, roomNames } = useStore();
   const encs = encountersOf(r);
   const focusEnc = encs.find(e => e.encounter_id === focus) || null;
   // 한 번에 한 층만 본다 (층 버튼). 엇갈림 순간에는 그 층으로 따라간다
@@ -70,11 +70,20 @@ export function MapView() {
             </g>);
           }
           const sp = n.type !== 'classroom', lab = nodeLabel(n, lang);
-          // 이름은 이번 쉬는 시간에 오가는 방과 교실 번호만. 나머지는 작은 칸 + 마우스를 올리면 이름
-          if (sp && !used.has(n.id)) return (<g key={n.id} className="n-quiet">
+          // 방 이름: 모두(오가지 않는 방은 흐리고 작게) / 오가는 방만 / 끄기. 이름이 없으면 작은 칸 + 마우스를 올리면 이름
+          const quiet = roomNames === 'off' || (sp && !used.has(n.id) && roomNames === 'used');
+          if (quiet) return (<g key={n.id} className="n-quiet">
             <title>{lab}</title>
-            <rect x={x - 1.6} y={y - 1.6} width={3.2} height={3.2} rx={0.5} className="n-room sp quiet" />
+            <rect x={x - 1.6} y={y - 1.6} width={3.2} height={3.2} rx={0.5} className={sp ? 'n-room sp quiet' : 'n-room quiet'} />
           </g>);
+          if (sp && !used.has(n.id)) {
+            const w2 = Math.min(n.w ? n.w - 0.8 : 12, 1.6 + lab.length * 1.15);
+            return (<g key={n.id}>
+              <title>{lab}</title>
+              <rect x={x - w2 / 2} y={y - 1.9} width={w2} height={3.8} rx={0.8} className="n-room sp dim" />
+              <text x={x} y={y + 0.75} className="n-lab sp dim" textLength={lab.length * 1.15 > w2 - 1 ? w2 - 1 : undefined} lengthAdjust="spacingAndGlyphs">{lab}</text>
+            </g>);
+          }
           const w = sp ? Math.min(14, 2.2 + lab.length * 1.55) : 6.4;
           return (<g key={n.id}>
             <title>{lab}</title>
@@ -84,7 +93,7 @@ export function MapView() {
         })}
       </g>
     );
-  }, [r, L, t, lang]);
+  }, [r, L, t, lang, roomNames]);
 
   // 카메라: 만남 순간에는 그 장소로 다가갔다가 돌아온다
   const band = L?.bands.get(fl);
@@ -123,7 +132,7 @@ export function MapView() {
   for (const e of encs) if (e.time_start <= time) so.set(e.cell_id, (so.get(e.cell_id) || 0) + 1);
   const mx = Math.max(1, ...so.values());
   const sel = r.groups.findIndex(g => g.name === selectedGroup);
-  const colors = groupColors(r.groups.map(g => g.name));
+  const colors = groupColors(r.groups.map(g => g.name), colorBy);
   const fx = focusEnc ? cellXY(r, L, focusEnc.cell_id) : null;
   const bubble = focusEnc && fx ? {
     left: ((fx[0] - vb[0]) / vb[2]) * 100, top: ((fx[1] - vb[1]) / vb[3]) * 100,

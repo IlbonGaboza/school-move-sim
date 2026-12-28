@@ -143,7 +143,8 @@ def run_simulation(req: RunRequest):
     size_of = {g.id: g.size for g in res.groups}
     t_max = float(res.config["simulation_duration"])
     events = {m: (res.events if m == res.config["merge_mode"] else
-                  interval_events(res.visits, res.cells, order, size_of, m, tol, t_max=t_max)) for m in MERGE_MODES}
+                  interval_events(res.visits, res.cells, order, size_of, m, tol, t_max=t_max,
+                                  team_of={g.id: g.team for g in res.groups})) for m in MERGE_MODES}
     gi = order
     return {
         "run": {"scenario": req.scenario_name, "scenario_params": req.scenario, "config": res.config,
@@ -169,6 +170,51 @@ def run_simulation(req: RunRequest):
         # 칸마다 한 시각에 있던 최대 인원 [인원, 시각] — 사람이 몰릴 가능성 (실제 혼잡 아님)
         "cell_peaks": {cid: list(v) for cid, v in peak_load(res.visits, size_of, t_max).items()},
     }
+
+
+_WEEK_CACHE: dict = {}
+
+
+class WeekRequest(BaseModel):
+    scenario: dict = {}
+    config: dict = {}
+
+
+@app.post("/api/week")
+def week(req: WeekRequest):
+    """시간표가 있는 학교: 모든 쉬는 시간을 같은 조건으로 돌려 한눈에 비교한다 (리포트의 요일·교시 표)."""
+    bf = SAMPLE_DIR / "breaks.json"
+    if not bf.exists():
+        return {"breaks": []}
+    key = json.dumps([req.scenario, req.config, MODEL_VERSION], sort_keys=True)
+    if key in _WEEK_CACHE:
+        return _WEEK_CACHE[key]
+    s = _sample()
+    cfg = {**DEFAULT_CONFIG, **s["config"], **req.config}
+    if cfg.get("merge_mode") not in MERGE_MODES:
+        raise HTTPException(422, f"merge_mode 는 {MERGE_MODES} 중 하나여야 합니다")
+    out = []
+    for b in json.loads(bf.read_text(encoding="utf-8"))["breaks"]:
+        groups = _str_rows(b["groups"])
+        n2, e2, g2, cfg2 = apply_scenario(s["nodes"], s["edges"], groups, cfg, req.scenario)
+        try:
+            res = simulate(n2, e2, g2, cfg2)
+        except ValueError as ex:
+            raise HTTPException(422, str(ex)) from ex
+        enc = encounters(res.events, float(cfg2["merge_time_tolerance_seconds"]))
+        peak = max((c["max_groups_same_time"] for c in res.cell_summary), default=0)
+        busiest = max(res.cell_summary, key=lambda c: c["people_passed"], default=None)
+        out.append({"id": b["id"], "day": b["day"], "after": b["after"], "label": b["label"], "label_ja": b["label_ja"],
+                    "moving": sum(g.size for g in res.groups), "encounters": len(enc),
+                    "people_met": sum(e.get("people", 0) for e in enc),
+                    "last_arrival": round(max((g.arrival for g in res.groups), default=0), 1),
+                    "avg_travel": round(sum(g.total / g.speed for g in res.groups) / max(1, len(res.groups)), 1),
+                    "peak_groups": peak, "busiest_floor": busiest["floor"] if busiest else None})
+    data = {"breaks": out}
+    if len(_WEEK_CACHE) > 32:
+        _WEEK_CACHE.clear()
+    _WEEK_CACHE[key] = data
+    return data
 
 
 @app.post("/api/export")

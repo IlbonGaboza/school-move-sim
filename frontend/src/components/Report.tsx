@@ -1,10 +1,12 @@
-// 분석 리포트: 그림 중심으로 내려 읽는 페이지. 그림 하나 → 그 아래 '자료 해석'(결과에서 계산한 문장) 순서로 6개.
-import { useMemo, useState, type ReactNode } from 'react';
+// 분석 리포트: 그림 중심으로 내려 읽는 페이지. 그림 하나 → 그 아래 '자료 해석'(결과에서 계산한 문장). 1~6번은 여기, 7~10번은 ReportMore.
+import { useMemo, useState } from 'react';
 import { encountersOf, useStore } from '../store';
 import { useT } from '../hooks';
 import { fmtTime, makeLayout, nodeLabel, placeName } from '../lib/geometry';
 import { reportText, type ReportFacts } from '../lib/reportText';
 import type { SimResult } from '../types';
+import { Figure, greens } from './Figure';
+import { ReportMore } from './ReportMore';
 
 type Metric = 'pass' | 'meet' | 'peak';
 const STOPS = ['#2f6bff', '#22c3e6', '#4cd964', '#ffd23f', '#ff3b30'];
@@ -13,9 +15,6 @@ function heatColor(v: number) {
   const a = STOPS[i], b = STOPS[i + 1], h = (s: string, k: number) => parseInt(s.slice(1 + k * 2, 3 + k * 2), 16);
   return `rgb(${[0, 1, 2].map(k => Math.round(h(a, k) + (h(b, k) - h(a, k)) * f)).join(',')})`;
 }
-// 행렬 칸: 칠판 초록 한 가지 색의 진하기 (적음 → 많음)
-const greens = (v: number) => `rgb(${Math.round(232 - 201 * v)},${Math.round(242 - 165 * v)},${Math.round(236 - 173 * v)})`;
-
 function cellValues(r: SimResult, m: Metric): Map<string, number> {
   const out = new Map<string, number>();
   if (m === 'pass') for (const c of r.cell_summary) out.set(c.cell_id, Number(c.people_passed));
@@ -24,25 +23,11 @@ function cellValues(r: SimResult, m: Metric): Map<string, number> {
   return out;
 }
 
-function Figure({ n, title, sub, children, interp, label, tools }: { n: number; title: string; sub: string; children: ReactNode; interp: string[]; label: string; tools?: ReactNode }) {
-  return (
-    <figure className="fig">
-      <div className="fig-head">
-        <div><h3><i>{n}</i>{title}</h3><p>{sub}</p></div>
-        {tools}
-      </div>
-      <div className="fig-body">{children}</div>
-      <figcaption className="fig-interp">
-        <b>{label}</b>
-        <ul>{interp.filter(Boolean).map(s => <li key={s}>{s}</li>)}</ul>
-      </figcaption>
-    </figure>
-  );
-}
 
 export function Report() {
   const t = useT();
-  const { result: r, lang, seek, setPage } = useStore();
+  const { result: r, lang, seek, setPage, sample, breakId } = useStore();
+  const brk = sample?.breaks?.find(b => b.id === breakId);
   const rt = reportText[lang];
   const L = useMemo(() => (r ? makeLayout(r) : null), [r]);
   const [metric, setMetric] = useState<Metric>('meet');
@@ -59,6 +44,10 @@ export function Report() {
     const mp = series.reduce((a, b) => (b.n > a.n ? b : a), { t: 0, n: 0 });
     const endTime = Math.max(...r.groups.map(g => g.arrival));
     const earlyWindow = 30, earlyEnc = encs.filter(e => e.time_start < earlyWindow).length;
+    const perMin = new Map<number, number>();
+    for (const e of encs) { const m = Math.floor(e.time_start / 60); perMin.set(m, (perMin.get(m) || 0) + 1); }
+    const em = [...perMin].sort((a, b) => b[1] - a[1])[0];
+    const encMinute = em ? { m: em[0], n: em[1] } : undefined;
     // 장소
     const places = new Map<string, number>();
     for (const c of r.cell_summary) { const p = name(c.cell_id); places.set(p, Math.max(places.get(p) || 0, Number(c.people_passed))); }
@@ -75,7 +64,7 @@ export function Report() {
     const travel = names.map(nm => {
       const mine = r.groups.filter(g => g.name === nm), first = mine[0];
       const dests = new Set(mine.map(g => g.dest)), dep = Math.min(...mine.map(g => g.dep)), arr = Math.max(...mine.map(g => g.arrival));
-      return { id: nm, route: `${label(first.origin)} → ${label(first.dest)}${dests.size > 1 ? ` +${dests.size - 1}` : ''}`, dep, dur: arr - dep, arr,
+      return { id: nm, walk: Math.max(...mine.map(g => g.arrival - g.dep)), route: `${label(first.origin)} → ${label(first.dest)}${dests.size > 1 ? ` +${dests.size - 1}` : ''}`, dep, dur: arr - dep, arr,
         segs: mine.map(g => [g.dep, g.arrival] as [number, number]),
         hits: encs.filter(e => e.group_a === nm || e.group_b === nm).map(e => e.time_start) };
     });
@@ -85,7 +74,7 @@ export function Report() {
     const pairs = [...pm.values()].sort((x, y) => y.n - x.n);
     const peaks = Object.entries(r.cell_peaks || {}).filter(([, v]) => (v[2] ?? 2) >= 2).sort((a, b) => b[1][0] - a[1][0])[0];
     const facts: ReportFacts = {
-      movers, groups: r.groups.length, encs: encs.length,
+      movers, groups: names.length, encs: encs.length, encMinute,
       peakPlace: peaks ? { name: name(peaks[0]), n: peaks[1][0], time: peaks[1][1] } : undefined,
       topPlaces, meetFloor: mf ? { floor: t.floor(mf[0]), n: mf[1] } : undefined,
       movingPeak: mp, endTime, earlyEnc, earlyWindow, stairs, travel, pairs,
@@ -125,6 +114,7 @@ export function Report() {
   return (
     <section className="report long page-in">
       <header className="rep-head">
+        {brk && <p className="rep-when">{t.brkNow(lang === 'ja' ? brk.label_ja : brk.label)}</p>}
         <h2 className="big">{t.repTitle}</h2>
         <p className="rep-lead">{rt.summary(f)}</p>
         <dl className="rep-kpis">
@@ -240,6 +230,8 @@ export function Report() {
           </svg>
         </div>
       </Figure>
+
+      <ReportMore r={r} label={rt.interp} start={7} />
 
       <details className="assume">
         <summary>{t.assumeTitle}</summary>

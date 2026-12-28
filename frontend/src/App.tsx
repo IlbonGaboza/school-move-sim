@@ -3,7 +3,7 @@ import { useStore, type Page } from './store';
 import { useT } from './hooks';
 import { Footer, Header } from './components/Header';
 import { Insights } from './components/Insights';
-import { BreakPicker, OptionPanel, useOptionDefs } from './components/Options';
+import { BreakPicker, DisplayPanel, OptionPanel, useOptionDefs } from './components/Options';
 import { EASY0 } from './store';
 import { Clock } from './components/Icons';
 import { fmtTime } from './lib/geometry';
@@ -42,6 +42,7 @@ function PlayPage({ shown, can3d }: { shown: '2d' | '3d'; can3d: boolean }) {
   return (
     <section className="play page-in">
       <div className="stage-card">
+        {mode === 'easy' && <BreakPicker bar />}
         <div className="stage">
           {shown === '3d' ? <Suspense fallback={<p className="muted pad">{t.loading}</p>}><Scene3D /></Suspense> : <MapView />}
           <div className="hud hud-tl"><Clock size={16} /><b>{fmtTime(time)}</b><span>/ {fmtTime(result.time.duration)}</span></div>
@@ -61,9 +62,9 @@ function PlayPage({ shown, can3d }: { shown: '2d' | '3d'; can3d: boolean }) {
       </div>
       <aside className="play-side">
         <h2 className="question">{t.question}</h2>
-        {mode === 'easy' && <BreakPicker />}
         <Insights />
         {mode === 'easy' && <OptionPanel />}
+        <DisplayPanel />
         {mode === 'research' && <GroupList />}
         <button className={`btn next${finished ? ' pri' : ''}`} onClick={() => setPage('report')}>{t.toReport}</button>
       </aside>
